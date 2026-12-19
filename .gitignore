@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+# Local leaderboard data from playtests and booth runs
+data/
+*.sqlite
