@@ -1,7 +1,7 @@
 // Turn logic that does not touch the DOM: who you race, what you receive, how a run is scored.
 import { seedRecords } from './bots';
 import { Gift, callsign, nextChain, placeGift, scoreRun, validatePlacement, MAX_GIFTS_LEFT, GHOST_BONUS } from './gifts';
-import { encodeInputs, decodeInputs } from './replay';
+import { encodeInputs } from './replay';
 import { simulate, RUN_TICKS } from './sim';
 import { Saved, RunRecord, addRecord, BoardEntry } from './store';
 
@@ -68,8 +68,4 @@ export function commitRun(d: Saved, prev: RunRecord, inputs: readonly number[], 
   };
   const queue = d.queue.map((r) => (r.id === prev.id && outcome.pickups > 0 ? { ...r, helped: r.helped + 1 } : r));
   return { saved: addRecord({ ...d, queue }, record), record, outcome };
-}
-
-export function recordInputs(r: RunRecord): number[] {
-  return decodeInputs(r.inputs);
 }
