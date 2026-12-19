@@ -1,0 +1,20 @@
+{
+  "name": "ghost-queue",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asynchronous co-op booth game: race the last stranger's ghost, use the help they left, leave help for the next.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
