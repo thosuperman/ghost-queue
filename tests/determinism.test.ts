@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { autopilot } from '../src/bots';
+import { Gift } from '../src/gifts';
+import { decodeInputs, encodeInputs } from '../src/replay';
+import { RUN_TICKS, simulate } from '../src/sim';
+
+const gifts: Gift[] = [
+  { type: 'charge', u: 0.2, lat: -8, from: 'A' },
+  { type: 'shield', u: 0.4, lat: 8, from: 'A' },
+];
+
+describe('ghost determinism', () => {
+  const inputs = autopilot(gifts, 42);
+
+  it('same input log replays to identical frames, frame by frame', () => {
+    const a = simulate(gifts, inputs).frames;
+    const b = simulate(gifts, inputs).frames;
+    expect(a.length).toBe(RUN_TICKS + 1);
+    for (let i = 0; i < a.length; i++) expect(b[i]).toStrictEqual(a[i]);
+  });
+
+  it('survives encode/decode of the stored log', () => {
+    const round = decodeInputs(encodeInputs(inputs));
+    expect(round).toStrictEqual(inputs);
+    const a = simulate(gifts, inputs).frames;
+    const b = simulate(gifts, round).frames;
+    expect(b).toStrictEqual(a);
+  });
+
+  it('a different input log gives a different replay', () => {
+    const other = inputs.map((v, i) => (i > 600 && i < 700 ? 127 : v));
+    expect(simulate(gifts, other).frames[1200]).not.toStrictEqual(simulate(gifts, inputs).frames[1200]);
+  });
+
+  it('autopilot itself is reproducible and stays mostly on the road', () => {
+    expect(autopilot(gifts, 42)).toStrictEqual(inputs);
+    const fin = simulate(gifts, inputs).final;
+    expect(fin.s).toBeGreaterThan(8000);
+    expect(fin.hits).toBeLessThan(6);
+  });
+});
