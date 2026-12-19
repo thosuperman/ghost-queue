@@ -129,3 +129,22 @@ describe('turn flow: help passed from stranger to stranger', () => {
     expect(evaluate(prev, idle).chain).toBe(0);
   });
 });
+
+describe('booth soak (logic only)', () => {
+  it('25 consecutive turns keep the queue bounded, ids unique and the chain in range', () => {
+    let d = freshSaved();
+    for (let n = 0; n < 25; n++) {
+      const prev = previous(d);
+      // Alternate between a player who uses the help and one who ignores it.
+      const inputs = n % 4 === 3 ? new Array(3600).fill(0) : autopilot(prev.left, 500 + n);
+      const r = commitRun(d, prev, inputs, n % 5 === 4 ? [] : [g('shield', 0.3), g('charge', 0.6)]);
+      d = r.saved;
+      expect(r.outcome.chain).toBeGreaterThanOrEqual(0);
+      expect(r.outcome.chain).toBeLessThanOrEqual(CHAIN_MAX);
+    }
+    expect(d.queue.length).toBeLessThanOrEqual(12);
+    expect(new Set(d.queue.map((q) => q.id)).size).toBe(d.queue.length);
+    expect(d.board.length).toBeLessThanOrEqual(10);
+    expect(d.nextId).toBe(5 + 25);
+  });
+});
