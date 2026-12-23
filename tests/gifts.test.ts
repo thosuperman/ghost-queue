@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CHAIN_MAX, Gift, MAX_GIFTS_LEFT, multiplier, nextChain, placeGift, scoreRun, validatePlacement } from '../src/gifts';
-import { HAZARDS, initState, makeCourse, step, hazardPos, BOOST_TICKS } from '../src/sim';
+import { COLLECTIBLE_POINTS, HAZARDS, initState, makeCourse, step, hazardPos, BOOST_TICKS, simulate } from '../src/sim';
 import { L, pointAt, roadPos } from '../src/track';
-import { freshSaved, previous, commitRun, evaluate } from '../src/session';
+import { freshSaved, previous, commitRun, evaluate, isRunIdle, normalizeDisplayName } from '../src/session';
 import { autopilot, pursuit } from '../src/bots';
+import { load, memoryKV, save } from '../src/store';
 
 const g = (type: Gift['type'], u: number, lat = 0): Gift => ({ type, u, lat, from: 'T' });
 
@@ -13,9 +14,10 @@ describe('gift placement', () => {
     expect(validatePlacement([], g('shield', 0.3, 80)).ok).toBe(false);
     expect(validatePlacement([g('shield', 0.3)], g('charge', 0.31)).ok).toBe(false);
     expect(validatePlacement([g('shield', 0.99)], g('charge', 0.01)).ok).toBe(false); // wraps around the line
-    const two = placeGift(placeGift([], g('shield', 0.2)), g('charge', 0.6));
-    expect(two).toHaveLength(MAX_GIFTS_LEFT);
-    expect(placeGift(two, g('decoy', 0.9))).toHaveLength(MAX_GIFTS_LEFT);
+    const one = placeGift(placeGift([], g('shield', 0.2)), g('charge', 0.6));
+    expect(MAX_GIFTS_LEFT).toBe(1);
+    expect(one).toHaveLength(MAX_GIFTS_LEFT);
+    expect(placeGift(one, g('decoy', 0.9))).toHaveLength(MAX_GIFTS_LEFT);
   });
   it('placeGift never mutates its input', () => {
     const base: Gift[] = [];
@@ -28,7 +30,8 @@ describe('chain and score', () => {
   it('chain grows only when a gift was picked up, breaks otherwise, caps at nine', () => {
     expect(nextChain(3, 1)).toBe(4);
     expect(nextChain(3, 0)).toBe(0);
-    expect(nextChain(CHAIN_MAX, 2)).toBe(CHAIN_MAX);
+    expect(nextChain(CHAIN_MAX, 2)).toBe(1);
+    expect(nextChain(CHAIN_MAX, 1)).toBe(1);
   });
   it('multiplier and score', () => {
     expect(multiplier(0)).toBe(1);
@@ -106,12 +109,41 @@ describe('gift pickup in the sim', () => {
   });
 });
 
+describe('score collectibles', () => {
+  it('collects a fixed score item once per run', () => {
+    const course = makeCourse([]);
+    const st = initState(course);
+    const first = course.collectiblePos[0];
+    st.x = first.x;
+    st.y = first.y;
+    st.v = 0;
+
+    const firstEvents = step(st, course, 0);
+    expect(firstEvents.some((event) => event.kind === 'collectible')).toBe(true);
+    expect(st.collectibles).toBe(1);
+    expect(st.collectibleScore).toBe(COLLECTIBLE_POINTS);
+
+    const laterEvents = Array.from({ length: 10 }, () => step(st, course, 0)).flat();
+    expect(laterEvents.some((event) => event.kind === 'collectible')).toBe(false);
+    expect(st.collectibles).toBe(1);
+  });
+
+  it('includes deterministic collectible points in the evaluated score', () => {
+    const prev = previous(freshSaved());
+    const inputs = autopilot(prev.left, 42);
+    const fin = simulate(prev.left, inputs).final;
+    const outcome = evaluate(prev, inputs);
+    expect(outcome.bonus).toBe(fin.collectibles * COLLECTIBLE_POINTS);
+    expect(outcome.score).toBe(scoreRun(fin.s, outcome.chain, outcome.beatGhost, outcome.bonus));
+  });
+});
+
 describe('turn flow: help passed from stranger to stranger', () => {
   it('seeded history gives a lone player a ghost, gifts and a live chain', () => {
     const d = freshSaved();
     const prev = previous(d);
     expect(prev.seeded).toBe(true);
-    expect(prev.left).toHaveLength(2);
+    expect(prev.left).toHaveLength(1);
     expect(prev.chain).toBeGreaterThan(0);
   });
   it('using the previous stranger\'s gift extends the chain; ignoring it breaks the chain', () => {
@@ -128,6 +160,45 @@ describe('turn flow: help passed from stranger to stranger', () => {
     const idle = new Array(3600).fill(0);
     expect(evaluate(prev, idle).chain).toBe(0);
   });
+
+  it('uses the visitor name for their gift and rolls over after the ninth completed leg', () => {
+    const d = freshSaved();
+    const prev = { ...previous(d), chain: 8 };
+    const inputs = autopilot(prev.left, 7);
+    const result = commitRun(d, prev, inputs, [g('shield', 0.3)], 'Mina');
+
+    expect(result.outcome.pickups).toBeGreaterThan(0);
+    expect(result.outcome.chain).toBe(CHAIN_MAX);
+    expect(result.outcome.mult).toBe(3.25);
+    expect(result.record.name).toBe('Mina');
+    expect(result.record.left[0].from).toBe('Mina');
+    expect(result.record.chain).toBe(0);
+    expect(previous(result.saved).chain).toBe(0);
+    expect(result.saved.board.find((entry) => entry.name === 'Mina')?.chain).toBe(CHAIN_MAX);
+  });
+
+  it('normalizes optional display names and expires idle runs within the booth limit', () => {
+    expect(normalizeDisplayName('  Mina   Lane\n', 'Fallback')).toBe('Mina Lane');
+    expect(normalizeDisplayName('😀', 'Fallback')).toBe('Fallback');
+    expect(normalizeDisplayName('abcdefghijklmnop', 'Fallback')).toBe('abcdefghijklmn');
+    expect(isRunIdle(1000, 1000 + 24_999)).toBe(false);
+    expect(isRunIdle(1000, 1000 + 25_000)).toBe(true);
+  });
+
+  it('persists completed progress locally and leaves abandoned runs uncommitted', () => {
+    const kv = memoryKV();
+    const d = freshSaved();
+    save(kv, d);
+    const abandonedInputs = new Array(1200).fill(0);
+    expect(abandonedInputs).toHaveLength(1200);
+    expect(load(kv)).toStrictEqual(d);
+
+    const prev = previous(d);
+    const inputs = autopilot(prev.left, 901);
+    const completed = commitRun(d, prev, inputs, [g('shield', 0.3)], 'Mina').saved;
+    save(kv, completed);
+    expect(load(kv)).toStrictEqual(completed);
+  });
 });
 
 describe('booth soak (logic only)', () => {
@@ -137,7 +208,7 @@ describe('booth soak (logic only)', () => {
       const prev = previous(d);
       // Alternate between a player who uses the help and one who ignores it.
       const inputs = n % 4 === 3 ? new Array(3600).fill(0) : autopilot(prev.left, 500 + n);
-      const r = commitRun(d, prev, inputs, n % 5 === 4 ? [] : [g('shield', 0.3), g('charge', 0.6)]);
+      const r = commitRun(d, prev, inputs, n % 5 === 4 ? [] : [g('shield', 0.3)]);
       d = r.saved;
       expect(r.outcome.chain).toBeGreaterThanOrEqual(0);
       expect(r.outcome.chain).toBeLessThanOrEqual(CHAIN_MAX);

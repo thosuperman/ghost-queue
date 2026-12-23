@@ -1,36 +1,40 @@
-// Booth state machine: title -> countdown -> play -> result (leave help) -> sent -> title.
+// Booth state machine: title -> countdown -> play -> result/celebration -> sent -> title.
 import { isMuted, sfx, toggleMute, unlockAudio } from './audio';
 import {
-  GIFT_INFO, GIFT_TYPES, Gift, GiftType, MAX_GIFTS_LEFT, MAX_LAT, callsign, multiplier, nextChain, baseScore, placeGift, validatePlacement,
+  CHAIN_MAX, GIFT_INFO, GIFT_TYPES, Gift, GiftType, MAX_GIFTS_LEFT, MAX_LAT, callsign, multiplier, nextChain, baseScore, placeGift, validatePlacement,
 } from './gifts';
 import { buildTrackLayer, chainPips, drawCar, drawGiftMarker, drawHazard, giftIcon, pill, txt, Ctx } from './render';
 import { decodeInputs } from './replay';
 import { pursuit } from './bots';
-import { Outcome, commitRun, defaultGifts, evaluate, freshSaved, previous } from './session';
+import { Outcome, commitRun, defaultGifts, evaluate, freshSaved, isRunIdle, previous } from './session';
 import { DT, Frame, HAZARDS, RUN_TICKS, SimState, hazardPos, initState, makeCourse, simulate, step, Course } from './sim';
 import { Saved, browserKV, clear, load, save } from './store';
 import { H, HALF_W, L, W, nearestRoad, roadPos } from './track';
 
-type Phase = 'title' | 'countdown' | 'play' | 'result' | 'sent';
+type Phase = 'title' | 'countdown' | 'play' | 'celebration' | 'result' | 'sent';
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string }
 interface Banner { title: string; sub: string; color: string; age: number; ttl: number }
 
 const COUNTDOWN_S = 2.4;
-const RESULT_IDLE_S = 25;
 const SENT_IDLE_S = 12;
 
 export class Game {
   private readonly g: Ctx;
   private readonly layer: HTMLCanvasElement;
+  private readonly nameInput: HTMLInputElement | null;
   private kv = browserKV();
   private data: Saved;
   private phase: Phase = 'title';
   private phaseT = 0;
   private clock = 0;
   private idleT = 0;
+  private lastActivityAt = performance.now();
   private acc = 0;
   private last = 0;
   private keys = new Set<string>();
+  private gamepadButtonsDown = new Set<number>();
+  private gamepadSteerX = 0;
+  private gamepadDirectionY = 0;
   private pointerSide = 0;
   private mouse = { x: W / 2, y: H / 2 };
 
@@ -50,6 +54,13 @@ export class Game {
   private sentInfo = { next: '', helped: 0 };
 
   constructor(private canvas: HTMLCanvasElement) {
+    this.nameInput = document.getElementById('display-name') as HTMLInputElement | null;
+    if (this.nameInput) {
+      this.nameInput.hidden = true;
+      this.nameInput.addEventListener('input', () => this.noteActivity());
+      this.nameInput.addEventListener('focus', () => this.noteActivity());
+      this.nameInput.addEventListener('pointerdown', () => this.noteActivity());
+    }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
@@ -78,6 +89,21 @@ export class Game {
   private prev() {
     return previous(this.data);
   }
+  private noteActivity(): void {
+    this.idleT = 0;
+    this.lastActivityAt = performance.now();
+  }
+  private showNameInput(show: boolean): void {
+    if (!this.nameInput) return;
+    this.nameInput.hidden = !show;
+    if (!show) this.nameInput.value = '';
+  }
+  private showResult(): void {
+    this.phase = 'result';
+    this.phaseT = 0;
+    this.noteActivity();
+    this.showNameInput(true);
+  }
   private loadGhost(): void {
     const p = this.prev();
     this.ghost = simulate(p.gifts, decodeInputs(p.inputs)).frames;
@@ -86,13 +112,18 @@ export class Game {
   private toTitle(): void {
     this.phase = 'title';
     this.phaseT = 0;
+    this.acc = 0;
     this.banner = null;
     this.particles = [];
     this.keys.clear();
+    this.pointerSide = 0;
+    this.showNameInput(false);
     this.loadGhost();
   }
   private beginRun(): void {
     unlockAudio();
+    this.noteActivity();
+    this.showNameInput(false);
     this.loadGhost();
     this.st = initState(this.course);
     this.inputs = [];
@@ -110,21 +141,29 @@ export class Game {
   // ---------- input ----------
   private bind(): void {
     window.addEventListener('keydown', (e) => {
+      if (e.target === this.nameInput) {
+        this.noteActivity();
+        if (e.key === 'Escape') { e.preventDefault(); this.resetForNextPlayer(); }
+        return;
+      }
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
-      this.idleT = 0;
+      this.noteActivity();
       this.keys.add(e.key.toLowerCase());
       this.onKey(e.key, e.repeat);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => { this.keys.clear(); this.pointerSide = 0; });
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.idleT = 0;
+      this.noteActivity();
       unlockAudio();
       this.mouseFrom(e);
       this.onPointer();
     });
     window.addEventListener('pointerup', () => { this.pointerSide = 0; });
-    this.canvas.addEventListener('pointermove', (e) => this.mouseFrom(e));
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.movementX !== 0 || e.movementY !== 0) this.noteActivity();
+      this.mouseFrom(e);
+    });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   private mouseFrom(e: PointerEvent): void {
@@ -144,7 +183,7 @@ export class Game {
     else if (this.phase === 'result') this.resultKey(k, go, repeat);
   }
   private onPointer(): void {
-    if (this.phase === 'title') this.beginRun();
+    if (this.phase === 'title' && this.inPlayButton(this.mouse.x, this.mouse.y)) this.beginRun();
     else if (this.phase === 'sent') this.toTitle();
     else if (this.phase === 'play') this.pointerSide = this.mouse.x < W / 2 ? -1 : 1;
     else if (this.phase === 'result') {
@@ -154,6 +193,39 @@ export class Game {
       this.pick.u = n.u;
       this.pick.lat = Math.max(-MAX_LAT, Math.min(MAX_LAT, n.lat));
       this.tryPlace();
+    }
+  }
+  private inPlayButton(x: number, y: number): boolean {
+    return x >= W / 2 - 220 && x <= W / 2 + 220 && y >= 455 && y <= 533;
+  }
+  private pollGamepad(dt: number): void {
+    let pad: Gamepad | null = null;
+    for (const candidate of navigator.getGamepads?.() ?? []) {
+      if (candidate) { pad = candidate; break; }
+    }
+    const pressed = new Set<number>();
+    if (pad) pad.buttons.forEach((button, index) => { if (button.pressed) pressed.add(index); });
+    const axisX = pad?.axes[0] ?? 0;
+    const axisY = pad?.axes[1] ?? 0;
+    const directionX = Math.abs(axisX) > 0.25 ? axisX : Number(pressed.has(15)) - Number(pressed.has(14));
+    const directionY = Math.abs(axisY) > 0.25 ? axisY : Number(pressed.has(13)) - Number(pressed.has(12));
+    const confirm = pressed.has(0) || pressed.has(9);
+    const confirmWasDown = this.gamepadButtonsDown.has(0) || this.gamepadButtonsDown.has(9);
+    if (Math.abs(directionX) > 0.25 || Math.abs(directionY) > 0.25 || pressed.size > 0) this.noteActivity();
+    this.gamepadSteerX = directionX;
+    if (this.phase === 'result') {
+      const idx = GIFT_TYPES.indexOf(this.pick.type);
+      if (directionY < -0.65 && this.gamepadDirectionY >= -0.65) this.pick.type = GIFT_TYPES[(idx + GIFT_TYPES.length - 1) % GIFT_TYPES.length];
+      else if (directionY > 0.65 && this.gamepadDirectionY <= 0.65) this.pick.type = GIFT_TYPES[(idx + 1) % GIFT_TYPES.length];
+      if (Math.abs(directionX) > 0.25) this.pick.u = (this.pick.u + directionX * dt * 0.15 + 1) % 1;
+    }
+    this.gamepadDirectionY = directionY;
+    this.gamepadButtonsDown = pressed;
+    if (confirm && !confirmWasDown) {
+      unlockAudio();
+      if (this.phase === 'title') this.beginRun();
+      else if (this.phase === 'sent') this.toTitle();
+      else if (this.phase === 'result') this.tryPlace();
     }
   }
   private resultKey(k: string, go: boolean, repeat: boolean): void {
@@ -174,6 +246,7 @@ export class Game {
   }
   /** One button between players: always lands on the title in well under a second. */
   private resetForNextPlayer(): void {
+    if (this.phase === 'celebration') this.showResult();
     if (this.phase === 'result') this.finishPlacement(true);
     if (this.phase !== 'title') this.toTitle();
   }
@@ -192,9 +265,10 @@ export class Game {
     if (this.phase !== 'result') return;
     const who = callsign(this.data.nextId);
     const left = auto ? defaultGifts(who, this.placed) : this.placed;
-    const { saved } = commitRun(this.data, this.prev(), this.inputs, left);
+    const { saved } = commitRun(this.data, this.prev(), this.inputs, left, this.nameInput?.value);
     this.data = saved;
     save(this.kv, this.data);
+    this.showNameInput(false);
     this.sentInfo = { next: callsign(this.data.nextId), helped: 0 };
     this.phase = 'sent';
     this.phaseT = 0;
@@ -204,9 +278,10 @@ export class Game {
     this.outcome = evaluate(this.prev(), this.inputs);
     this.placed = [];
     this.pick = { type: 'shield', u: 0.3, lat: 0 };
-    this.phase = 'result';
+    this.noteActivity();
+    this.phase = this.outcome.chain === CHAIN_MAX ? 'celebration' : 'result';
     this.phaseT = 0;
-    this.idleT = 0;
+    if (this.phase === 'result') this.showNameInput(true);
     this.banner = null;
     sfx.end();
   }
@@ -233,15 +308,21 @@ export class Game {
     const l = this.keys.has('arrowleft') || this.keys.has('a') ? 1 : 0;
     const r = this.keys.has('arrowright') || this.keys.has('d') ? 1 : 0;
     const k = r - l;
-    return k !== 0 ? k : this.pointerSide;
+    return k !== 0 ? k : this.pointerSide !== 0 ? this.pointerSide : this.gamepadSteerX;
   }
   private fast = new URLSearchParams(location.search).has('fast');
   private update(dtRaw: number): void {
     const dt = this.fast ? dtRaw * 6 : dtRaw;
     this.clock += dt;
     this.phaseT += dt;
+    this.pollGamepad(dtRaw);
     if (this.autoplay && this.phase === 'title' && this.phaseT > 1) this.beginRun();
     if (this.autoplay && this.phase === 'sent' && this.phaseT > 1.5) this.toTitle();
+    if ((this.phase === 'countdown' || this.phase === 'play') && isRunIdle(this.lastActivityAt, performance.now())) {
+      this.toTitle();
+      return;
+    }
+    if (this.phase === 'celebration' && this.phaseT >= 2.4) this.showResult();
     if (this.banner) { this.banner.age += dt; if (this.banner.age > this.banner.ttl) this.banner = null; }
     if (this.flash.t > 0) this.flash.t -= dt;
     if (this.shake > 0) this.shake -= dt;
@@ -263,8 +344,8 @@ export class Game {
       if (this.st.tick >= RUN_TICKS) this.finishPlay();
     } else if (this.phase === 'result') {
       this.idleT += dt;
-      if (this.autoplay && this.phaseT > 1.5) { this.pick = { type: GIFT_TYPES[this.placed.length * 2], u: 0.25 + 0.3 * this.placed.length, lat: 0 }; this.tryPlace(); this.phaseT = 0; }
-      if (this.keys.size === 0 && this.idleT > RESULT_IDLE_S) this.finishPlacement(true);
+      if (this.autoplay && this.phaseT > 1.5) { this.pick = { type: GIFT_TYPES[this.placed.length], u: 0.25, lat: 0 }; this.tryPlace(); this.phaseT = 0; }
+      if (isRunIdle(this.lastActivityAt, performance.now())) this.finishPlacement(true);
       else if (this.mouseOnRoad()) {
         const n = nearestRoad(this.mouse.x, this.mouse.y);
         this.pick.u = n.u;
@@ -294,13 +375,16 @@ export class Game {
       const p = this.course.giftPos[ev.index];
       this.burst(p.x, p.y, info.color, 36);
       this.banner = {
-        title: `${gift.from.toUpperCase()} LEFT YOU ${gift.type === 'charge' ? 'A CHARGE PAD' : gift.type === 'shortcut' ? 'A SKIP GATE' : gift.type === 'decoy' ? 'A DECOY' : 'A SHIELD'}`,
+        title: `${gift.from} left you ${gift.type === 'charge' ? 'a charge pad' : gift.type === 'shortcut' ? 'a skip gate' : gift.type === 'decoy' ? 'a decoy' : 'a shield'}`,
         sub: `${info.effect}${this.st.pickups === 1 ? ' · chain +1' : ''}`, color: info.color, age: 0, ttl: 2.8,
       };
       this.flash = { color: info.color, t: 0.45 };
       if (this.st.pickups === 1) this.flashPip = Math.min(8, this.prev().chain);
       sfx.gift();
       if (gift.type === 'charge') sfx.boost();
+    } else if (ev.kind === 'collectible') {
+      const p = this.course.collectiblePos[ev.index];
+      this.burst(p.x, p.y, '#ffcb47', 10);
     } else if (ev.kind === 'wall' || ev.kind === 'hazard') { sfx.hit(); this.shake = 0.25; }
     else if (ev.kind === 'block') { sfx.block(); this.flash = { color: '#4ee0ff', t: 0.3 }; }
     else if (ev.kind === 'warp') { sfx.warp(); this.flash = { color: '#ffd24a', t: 0.3 }; }
@@ -311,7 +395,7 @@ export class Game {
   private chipAt(x: number, y: number): GiftType | null {
     for (let i = 0; i < 4; i++) {
       const cx = 640 - 4 * 62 + 31 + i * 124;
-      if (Math.abs(x - cx) < 56 && Math.abs(y - 452) < 24) return GIFT_TYPES[i];
+      if (Math.abs(x - cx) < 60 && Math.abs(y - 404) < 24) return GIFT_TYPES[i];
     }
     return null;
   }
@@ -335,6 +419,10 @@ export class Game {
         if (playing && this.st.picked[i]) return;
         const p = this.course.giftPos[i];
         drawGiftMarker(g, gf.type, p.x, p.y, t, gf.from);
+      });
+      this.course.collectiblePos.forEach((p, i) => {
+        if (playing && this.st.collected[i]) return;
+        this.drawCollectible(g, p.x, p.y, t);
       });
     }
     if (this.phase === 'result') {
@@ -366,9 +454,28 @@ export class Game {
     }
     if (this.phase === 'title') this.drawTitle(g, t);
     else if (playing) this.drawHud(g, t);
+    else if (this.phase === 'celebration') this.drawCelebration(g, t);
     else if (this.phase === 'result') this.drawResult(g, t);
     else this.drawSent(g);
+    txt(g, 'Not affiliated with Cloud9, Riot Games, or JetBrains.', W / 2, H - 8, 10, '#627195');
     if (isMuted()) txt(g, 'MUTED (M)', W - 20, H - 18, 12, '#8fa0d6', 'right');
+  }
+
+  private drawCollectible(g: Ctx, x: number, y: number, t: number): void {
+    g.save();
+    g.translate(x, y);
+    g.rotate(Math.sin(t * 2 + x) * 0.12);
+    g.fillStyle = '#ffcb47';
+    g.strokeStyle = '#fff4bf';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 13 + Math.sin(t * 4 + y) * 1.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#51370a';
+    g.fillRect(-2, -7, 4, 14);
+    g.fillRect(-7, -2, 14, 4);
+    g.restore();
   }
 
   private drawPickCursor(g: Ctx, t: number): void {
@@ -402,8 +509,8 @@ export class Game {
     const picked = this.st.pickups > 0;
     const chain = nextChain(p.chain, picked ? 1 : 0);
     const mult = multiplier(chain);
-    txt(g, String(Math.round(baseScore(this.st.s) * mult)).replace(/\B(?=(\d{3})+$)/g, ','), 300, 38, 30, '#fff');
-    txt(g, `x${mult.toFixed(2)}`, 300, 62, 13, picked ? '#ffd24a' : '#8fa0d6');
+    txt(g, String(Math.round((baseScore(this.st.s) + this.st.collectibleScore) * mult)).replace(/\B(?=(\d{3})+$)/g, ','), 300, 38, 30, '#fff');
+    txt(g, `x${mult.toFixed(2)} · +${this.st.collectibleScore} coins`, 300, 62, 13, picked ? '#ffd24a' : '#8fa0d6');
     txt(g, 'CHAIN', 458, 26, 11, '#8fa0d6', 'left');
     this.chainRow(g, 458, 40, t, true);
     if (!picked && p.chain > 0) txt(g, 'grab a gift to keep it', 658, 49, 12, '#4ee0ff', 'left');
@@ -430,53 +537,78 @@ export class Game {
     } else if (this.st.tick < 60 * 6 && !this.banner) {
       txt(g, `Glowing markers = gifts left by ${p.name}`, W / 2, H - 24, 16, '#ffd24a');
     }
-    txt(g, '← → steer · or hold left/right side · R: new player', 20, H - 18, 12, '#6f7fb0', 'left');
+    txt(g, 'Arrows / left stick steer · hold left/right side · R returns to attract', 20, H - 18, 12, '#6f7fb0', 'left');
   }
 
   private drawTitle(g: Ctx, t: number): void {
     const p = this.prev();
-    pill(g, W / 2 - 300, 228, 600, 270, '#0b1226e6', '#5a6bb0');
-    txt(g, 'GHOST QUEUE', W / 2, 272, 46, '#fff');
-    txt(g, `${p.name} left you ${p.left.length} gifts.`, W / 2, 322, 26, '#ffd24a');
-    txt(g, `Race their ghost. Use their help. Leave yours for ${callsign(this.data.nextId)}.`, W / 2, 354, 15, '#cfd9ff');
-    chainPips(g, W / 2 - 100, 378, p.chain, 0, -1, t);
-    txt(g, `chain ${p.chain} / 9`, W / 2, 414, 13, '#8fa0d6');
+    const firstGift = p.left[0];
+    pill(g, W / 2 - 420, 160, 840, 450, '#0b1226e6', '#5a6bb0');
+    txt(g, 'GHOST QUEUE', W / 2, 214, 44, '#fff');
+    txt(g, 'THE LAST PLAYER LEFT YOU A GIFT', W / 2, 269, 30, '#ffd24a');
+    if (firstGift) {
+      giftIcon(g, firstGift.type, W / 2 - 162, 322, 18, GIFT_INFO[firstGift.type].color);
+      txt(g, `${firstGift.from} left you a ${GIFT_INFO[firstGift.type].label.toLowerCase()}`, W / 2 + 20, 322, 22, '#fff');
+    }
+    txt(g, 'Steer ← → / left stick / hold screen sides. Leave one gift next.', W / 2, 372, 19, '#cfd9ff');
+    chainPips(g, W / 2 - 100, 407, p.chain, 0, -1, t);
+    txt(g, `CHAIN ${p.chain} / 9`, W / 2, 433, 15, '#8fa0d6');
     g.globalAlpha = 0.75 + 0.25 * Math.sin(t * 4);
-    pill(g, W / 2 - 170, 436, 340, 44, '#ff8a3d');
-    txt(g, 'PRESS SPACE OR CLICK TO RACE', W / 2, 458, 18, '#1a0f05');
+    pill(g, W / 2 - 220, 455, 440, 78, '#ff8a3d');
+    txt(g, 'PLAY', W / 2, 495, 36, '#1a0f05');
     g.globalAlpha = 1;
-    if (p.helped > 0) txt(g, `${p.name}'s gifts have helped ${p.helped} stranger${p.helped === 1 ? '' : 's'}`, W / 2, 514, 13, '#8fa0d6');
+    txt(g, 'SPACE / ENTER · CLICK / TAP · GAMEPAD A', W / 2, 566, 14, '#cfd9ff');
+    if (p.helped > 0) txt(g, `${p.name}'s gift has helped ${p.helped} stranger${p.helped === 1 ? '' : 's'}`, W / 2, 590, 12, '#8fa0d6');
+  }
+
+  private drawCelebration(g: Ctx, t: number): void {
+    g.fillStyle = '#080d1ce8';
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 197 + Math.sin(t * 5 + i) * 32) % W;
+      const y = (t * 110 + i * 47) % H;
+      g.fillStyle = ['#ffd24a', '#4ee0ff', '#7dff7a', '#ff6bd6'][i % 4];
+      g.fillRect(x, y, 8, 14);
+    }
+    txt(g, 'CHAIN OF NINE!', W / 2, 292, 62, '#ffd24a');
+    txt(g, 'Nine strangers. One shared boost.', W / 2, 354, 26, '#fff');
+    txt(g, 'Your next player starts a fresh chain.', W / 2, 404, 19, '#cfd9ff');
   }
 
   private drawResult(g: Ctx, t: number): void {
     const o = this.outcome!;
     const p = this.prev();
-    pill(g, W / 2 - 300, 214, 600, 292, '#0b1226ea', '#5a6bb0');
-    txt(g, String(o.score).replace(/\B(?=(\d{3})+$)/g, ','), W / 2, 262, 56, '#fff');
-    const parts = [`${o.base} dist`, o.beatGhost ? `+${o.ghostBonus} beat ${p.name}` : `${p.name} was faster`, `x${o.mult.toFixed(2)} chain`];
-    txt(g, parts.join('  ·  '), W / 2, 306, 14, '#cfd9ff');
-    chainPips(g, W / 2 - 100, 326, o.chain, 0, o.chain > 0 ? o.chain - 1 : -1, t);
+    pill(g, W / 2 - 390, 118, 780, 520, '#0b1226ea', '#5a6bb0');
+    txt(g, String(o.score).replace(/\B(?=(\d{3})+$)/g, ','), W / 2, 164, 52, '#fff');
+    const parts = [`${o.base} distance`, `+${o.bonus} collected`, o.beatGhost ? `+${o.ghostBonus} vs ${p.name}` : `${p.name} ahead`, `x${o.mult.toFixed(2)} chain`];
+    txt(g, parts.join('  ·  '), W / 2, 204, 14, '#cfd9ff');
+    chainPips(g, W / 2 - 100, 236, o.chain, 0, o.chain > 0 ? o.chain - 1 : -1, t);
+    txt(g, o.chain > 0 ? `You are #${o.chain} of 9` : 'Chain reset · leave help to begin again', W / 2, 266, 19, o.chain === CHAIN_MAX ? '#ffd24a' : '#fff');
     txt(g, o.pickups > 0
       ? `${p.name}'s help carried you: chain ${o.prevChain} → ${o.chain}`
-      : `You skipped ${p.name}'s help: chain broken`, W / 2, 364, 15, o.pickups > 0 ? '#ffd24a' : '#ff8a6b');
+      : `You skipped ${p.name}'s help: chain broken`, W / 2, 298, 16, o.pickups > 0 ? '#ffd24a' : '#ff8a6b');
     const left = MAX_GIFTS_LEFT - this.placed.length;
-    txt(g, `Leave help for ${callsign(this.data.nextId)}: ${left} gift${left === 1 ? '' : 's'} to place`, W / 2, 396, 20, '#fff');
-    txt(g, 'click the road · or ← → move, ↑ ↓ type, SPACE place', W / 2, 420, 13, '#8fa0d6');
+    txt(g, `Leave one gift for ${callsign(this.data.nextId)}`, W / 2, 333, 22, '#fff');
+    txt(g, 'Tap a gift icon, then the road · arrows / stick move the marker · SPACE / A places it', W / 2, 358, 14, '#8fa0d6');
     GIFT_TYPES.forEach((ty, i) => {
       const cx = 640 - 4 * 62 + 31 + i * 124;
       const sel = this.pick.type === ty;
-      pill(g, cx - 56, 436, 112, 32, sel ? '#1f2c55' : '#121a33', sel ? GIFT_INFO[ty].color : '#2c3a66');
-      giftIcon(g, ty, cx - 36, 452, 11, GIFT_INFO[ty].color);
-      txt(g, GIFT_INFO[ty].label, cx + 10, 452, 11, '#e6ecff');
+      pill(g, cx - 60, 386, 120, 38, sel ? '#1f2c55' : '#121a33', sel ? GIFT_INFO[ty].color : '#2c3a66');
+      giftIcon(g, ty, cx - 38, 405, 13, GIFT_INFO[ty].color);
+      txt(g, GIFT_INFO[ty].label, cx + 12, 405, 13, '#e6ecff');
     });
-    txt(g, `${GIFT_TYPES.indexOf(this.pick.type) + 1}: ${GIFT_INFO[this.pick.type].effect}`, W / 2, 488, 13, GIFT_INFO[this.pick.type].color);
+    txt(g, `Gift effect: ${GIFT_INFO[this.pick.type].effect}`, W / 2, 445, 15, GIFT_INFO[this.pick.type].color);
+    txt(g, 'Optional display name for the ghost who helps the next player', W / 2, 474, 14, '#cfd9ff');
+    txt(g, left > 0 ? 'One gift only · if you walk away, a shield is left for the next player' : 'Gift left · passing the chain on…', W / 2, 555, 14, '#8fa0d6');
   }
 
   private drawSent(g: Ctx): void {
     pill(g, W / 2 - 300, 130, 600, 460, '#0b1226f0', '#5a6bb0');
     txt(g, 'SENT!', W / 2, 180, 44, '#7dff7a');
     txt(g, `${this.sentInfo.next} will find your gifts.`, W / 2, 224, 22, '#ffd24a');
-    txt(g, `Chain is at ${previous(this.data).chain} / 9 · pass it on`, W / 2, 254, 15, '#cfd9ff');
+    txt(g, this.outcome?.chain === CHAIN_MAX
+      ? 'Chain of Nine complete · the next player starts fresh'
+      : `Chain is at ${previous(this.data).chain} / 9 · pass it on`, W / 2, 254, 15, '#cfd9ff');
     txt(g, 'TOP RUNS ON THIS MACHINE', W / 2, 300, 13, '#8fa0d6');
     this.data.board.slice(0, 6).forEach((b, i) => {
       const y = 332 + i * 30;

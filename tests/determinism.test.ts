@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { autopilot } from '../src/bots';
+import { autopilot, seedRecords } from '../src/bots';
 import { Gift } from '../src/gifts';
 import { decodeInputs, encodeInputs } from '../src/replay';
-import { RUN_TICKS, simulate } from '../src/sim';
+import { RUN_TICKS, initState, makeCourse, simulate, step } from '../src/sim';
 
 const gifts: Gift[] = [
   { type: 'charge', u: 0.2, lat: -8, from: 'A' },
@@ -37,5 +37,19 @@ describe('ghost determinism', () => {
     const fin = simulate(gifts, inputs).final;
     expect(fin.s).toBeGreaterThan(8000);
     expect(fin.hits).toBeLessThan(6);
+  });
+
+  it('reaches the first seeded gift within the first 20 seconds', () => {
+    const seededGift = seedRecords(4)[3].left;
+    const course = makeCourse(seededGift);
+    const state = initState(course);
+    const seededInputs = autopilot(seededGift, 42);
+    let firstGiftTick = -1;
+    for (let tick = 0; tick < 20 * 60; tick++) {
+      const events = step(state, course, seededInputs[tick]);
+      if (events.some((event) => event.kind === 'gift')) { firstGiftTick = tick; break; }
+    }
+    expect(firstGiftTick).toBeGreaterThanOrEqual(0);
+    expect(firstGiftTick).toBeLessThan(20 * 60);
   });
 });

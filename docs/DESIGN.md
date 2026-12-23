@@ -1,47 +1,50 @@
-# Ghost Queue: design (vertical slice)
+# Ghost Queue: booth game
 
 ## Core loop
 
-One fan at a time, about 70 seconds each, no tutorial.
+One visitor at a time, about 60 seconds per leg, no tutorial. The first screen makes the gift handoff the headline.
 
-1. **Title.** The attract screen already shows the previous stranger's ghost driving the track and glowing gift markers tagged with that stranger's callsign ("Lucky Moth · Charge pad"). One press (Space, Enter, click or tap) starts.
-2. **Run (60 s).** A short original loop track. The car cruises on its own; the player only steers (left/right arrows or A/D, or hold the left or right half of the screen). Five hazards sit on the road; the road edge is a wall.
-3. **Help from a stranger.** The previous player's two gifts are on the road. Driving through one triggers a full-screen-edge flash, a rising chime, a banner "LUCKY MOTH LEFT YOU A SHIELD", particles and a chain pip that lights up. This is reachable in the first few seconds and always visible from the countdown.
-4. **Race the ghost.** The previous stranger's run replays exactly as a translucent car. A live gap in metres is shown.
-5. **Result and give back.** Score, chain and multiplier, then the player places two gifts for the next stranger by clicking the road, or with arrows plus Space. Idle for 25 s: sensible defaults are placed.
-6. **Sent.** "Your gifts will be found by Brave Ibis", a small local top list, Space for the next player. Idle for 12 s returns to the title. `R` or `Esc` is the one-button reset at any moment (instant; a run in progress is discarded, an unfinished placement is auto-completed).
+1. **Attract.** Large `PLAY` button; “THE LAST PLAYER LEFT YOU A GIFT”; a named example such as “Mina left you a shield”; one-line steer/leave-help instruction; previous ghost and gift marker visible. Space/Enter, click/tap, or gamepad A starts.
+2. **Run (60 s).** Original loop track; the car cruises while the player steers with arrows/A-D, a gamepad left stick, or by holding a screen side. Five hazards and score collectibles are deterministic. The road edge is a wall.
+3. **Receive help.** The previous stranger's chosen display name and gift type are shown in a banner as the marker is collected (for example, “Mina left you a shield”). Each gift has an icon and text label as well as a distinct, color-blind-conscious color; the message never relies on hue alone. The seeded first gift is tested to be reachable within the first 20 seconds; the attract screen already demonstrates the gift.
+4. **Ghost as context.** The previous stranger's input log is replayed as a translucent car; a live distance gap is shown. It is not the headline mechanic: the visitor receives help from the previous stranger and then becomes the helper for the next one.
+5. **Result and give back.** Score, chain position and multiplier, followed by one gift choice and optional display name. Click/tap a gift and a road position, or use arrows/D-pad and Space/gamepad A. If a completed result is left idle for 25 seconds, a default shield is committed for the next player.
+6. **Pass it on.** Local leaderboard and next-player handoff. Idle for 12 seconds returns to attract. `R`/`Esc` abandons an unfinished leg without affecting the saved chain or leaderboard; on a completed result it commits the default gift.
 
 ## Gift rules
 
-- Each turn leaves exactly 2 gifts (`MAX_GIFTS_LEFT`), at most 30 px off the road centre, at least 3.5 % of a lap apart.
+- Each turn leaves exactly 1 gift (`MAX_GIFTS_LEFT`), at most 30 px off the road centre.
 - Types: **Shield** (absorbs the next crash), **Skip gate** (jumps you 14 % of a lap ahead), **Decoy** (removes the next two hazards ahead for the rest of your run), **Charge pad** (2.5 s speed boost).
-- Gifts only reach the **next** player. Each gift can be picked up once per run and is never shared between runs, so every run is a pure function of (gifts received, inputs).
-- **Chain of Nine.** Using at least one gift from the previous stranger extends the chain by one (cap 9). Ignoring their help breaks it to 0. Multiplier is `1 + 0.25 × chain` (up to ×3.25). The chain pips show inherited links pulsing as "at risk" until you grab a gift.
-- Score is `(distance in px / 10 + 300 if you beat the ghost's distance) × multiplier`.
-- The previous stranger's record counts how many later players used their help (`helped`), shown on the title screen.
+- A gift only reaches the **next** player and can be collected once. A run is a pure function of its saved gift layout and fixed-step inputs.
+- **Chain of Nine.** Collecting help from the previous stranger extends the shared chain by one; skipping it breaks the chain to zero. A ninth completed leg receives the full ×3.25 score multiplier, shows a celebration, and stores the next player's starting chain as zero.
+- Each collectible is worth 100 points before the chain multiplier. Score is `(distance in px / 10 + collected points + 300 if ahead of the previous ghost) × multiplier`.
+- The previous stranger's record counts how many later players used their help (`helped`), shown on the attract screen.
 
 ## Determinism
 
-`src/sim.ts` is a fixed 60 Hz step with no randomness and no wall-clock input. A run is stored as a run-length-encoded input log plus the gifts it received. Replaying that pair always reproduces the same frames; `tests/determinism.test.ts` checks this frame by frame, including after an encode/decode round trip. The result screen re-simulates the input log instead of trusting live state.
+`src/sim.ts` is a fixed 60 Hz step with no randomness or wall-clock input. A run stores a run-length-encoded input log and the original gift layout it received. Replaying that pair reproduces the same frames; `tests/determinism.test.ts` checks frame-by-frame parity including after encode/decode. Collectibles occupy a fixed course layout and are included in the deterministic simulation and score. The result screen re-simulates the log instead of trusting live state.
 
 ## Seeded strangers (solo path)
 
-On first load, four autopilot strangers (`src/bots.ts`) are generated by running the same sim, each using the gifts the previous one left, so a lone judge races a ghost, finds gifts and sees a live chain at once. They are flagged `seeded` in the data. `Shift+R` on the title clears local data and reseeds.
+On first load, four autopilot strangers (`src/bots.ts`) are generated with the same simulation, each using the gifts the previous one left. This lets a lone visitor see a previous run, a named gift, and a live chain immediately. They are flagged `seeded`; `Shift+R` on attract clears local data and reseeds.
 
 ## How this differs from other ghost games
 
-Ghost-of-the-top-score entries replay today's best run; the ghost is a target. Shared-team-meter entries add every player's score into one bar; players never affect each other's run. Here the previous stranger's ghost is the *last* player (not the best), and what they leave changes how the next run plays (shield, shortcut, decoy, boost). The player is both receiver and giver, which is the loop the cold playtest must confirm people can explain.
+The core differentiator is a stranger-to-stranger gift: the previous visitor's choice changes the next run, and the next visitor chooses help for someone they will never meet. The previous run supplies context and a deterministic ghost, but user-facing copy leads with receiving and leaving help, not “race the ghost.”
 
-## Not built yet
+## Booth and release boundaries
 
 - Second-screen chain display, QR share card, daily or event-wide leaderboards.
 - A visible "your gift helped player N" payoff for the giver beyond the title-screen counter (the giver has left by then; needs the second screen).
-- Attract-mode polish beyond the live ghost loop; music (sound effects are synthesised, no music).
-- More than one track; tuning of difficulty and gift balance (nothing has been playtested with strangers yet).
-- Touch-device layout testing; gamepad.
+- More tracks or music; sound effects are synthesised and use no external assets.
+- Physical touch/gamepad testing and fresh cold playtests; see `docs/PLAYTEST_GATE.md`. Automation is not a substitute for the gate.
 - GRID data (optional, not used).
 - Opening `dist/index.html` by double-click does not work (browsers block module scripts from `file://`); serve the folder instead.
 
-## QA hooks
+## Offline and QA
 
-`?autoplay` makes the page play whole turns by itself; add `&fast` to run it 6× faster. Used for soak checks.
+The built `dist/` contains the complete runtime. It makes no network requests and uses local storage for the queue and leaderboard. The game returns to attract after 25 seconds of no activity during a run without committing it; a completed result idle for 25 seconds is saved with a default shield.
+
+`tests/determinism.test.ts` verifies ghost replay parity. The current unit suite also checks pickup/score, named gifts, ninth-leg rollover, persistence, idle threshold, and a 25-turn logic-only soak. These checks do not claim the 20-run offline browser gate has passed.
+
+`?autoplay` makes the page play whole turns by itself; add `&fast` to run it 6× faster. Use it for automation only, not as evidence of cold usability.

@@ -14,13 +14,13 @@ export interface Gift {
 }
 
 export const GIFT_INFO: Record<GiftType, { label: string; effect: string; color: string }> = {
-  shield: { label: 'SHIELD', effect: 'Your next crash is free', color: '#4ee0ff' },
-  shortcut: { label: 'SKIP GATE', effect: 'Jumps you ahead', color: '#ffd24a' },
-  decoy: { label: 'DECOY', effect: 'Lures the next 2 hazards away', color: '#ff6bd6' },
-  charge: { label: 'CHARGE PAD', effect: 'Speed boost', color: '#7dff7a' },
+  shield: { label: 'SHIELD', effect: 'Your next crash is free', color: '#56b4e9' },
+  shortcut: { label: 'SKIP GATE', effect: 'Jumps you ahead', color: '#e69f00' },
+  decoy: { label: 'DECOY', effect: 'Lures the next 2 hazards away', color: '#cc79a7' },
+  charge: { label: 'CHARGE PAD', effect: 'Speed boost', color: '#009e73' },
 };
 
-export const MAX_GIFTS_LEFT = 2;
+export const MAX_GIFTS_LEFT = 1;
 export const MAX_LAT = 30;
 /** Minimum gap between two gifts, as a lap fraction (about 100 px on the shipped track). */
 export const MIN_GAP_U = 0.035;
@@ -59,6 +59,7 @@ export function placeGift(existing: readonly Gift[], g: Gift): Gift[] {
 /** Chain continues only if the runner actually used help the previous stranger left. */
 export function nextChain(prevChain: number, pickups: number): number {
   if (pickups <= 0) return 0;
+  if (prevChain >= CHAIN_MAX) return 1;
   return Math.min(CHAIN_MAX, prevChain + 1);
 }
 
@@ -70,8 +71,8 @@ export function baseScore(progressPx: number): number {
   return Math.floor(Math.max(0, progressPx) / 10);
 }
 
-export function scoreRun(progressPx: number, chain: number, beatGhost: boolean): number {
-  return Math.round((baseScore(progressPx) + (beatGhost ? GHOST_BONUS : 0)) * multiplier(chain));
+export function scoreRun(progressPx: number, chain: number, beatGhost: boolean, bonusPoints = 0): number {
+  return Math.round((baseScore(progressPx) + Math.max(0, bonusPoints) + (beatGhost ? GHOST_BONUS : 0)) * multiplier(chain));
 }
 
 const ADJ = ['Maple', 'Quick', 'Quiet', 'Neon', 'Lucky', 'Brave', 'Misty', 'Ember', 'Cosmic', 'Gentle', 'Rapid', 'Sunny'];

@@ -60,10 +60,10 @@ export function autopilot(gifts: readonly Gift[], seed: number, skill = 1): numb
 }
 
 const SEED_PLACEMENTS: Array<Array<[Gift['type'], number, number]>> = [
-  [['charge', 0.2, -8], ['shield', 0.4, 8]],
-  [['decoy', 0.25, 6], ['shortcut', 0.55, -6]],
-  [['shield', 0.3, -6], ['charge', 0.6, 6]],
-  [['charge', 0.16, 8], ['decoy', 0.5, -8]],
+  [['charge', 0.2, -8]],
+  [['decoy', 0.25, 6]],
+  [['shield', 0.3, -6]],
+  [['charge', 0.16, 8]],
 ];
 
 /** Build the seeded history: strangers 1..count, each using the previous one's gifts. */

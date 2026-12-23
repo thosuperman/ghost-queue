@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Asynchronous co-op booth game: race the last stranger's ghost, use the help they left, leave help for the next.",
+  "description": "Offline stranger-to-stranger gift relay: receive help, then leave help for the next visitor.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

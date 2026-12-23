@@ -1,9 +1,24 @@
 // Turn logic that does not touch the DOM: who you race, what you receive, how a run is scored.
 import { seedRecords } from './bots';
-import { Gift, callsign, nextChain, placeGift, scoreRun, validatePlacement, MAX_GIFTS_LEFT, GHOST_BONUS } from './gifts';
+import { CHAIN_MAX, Gift, callsign, nextChain, placeGift, scoreRun, validatePlacement, MAX_GIFTS_LEFT, GHOST_BONUS } from './gifts';
 import { encodeInputs } from './replay';
 import { simulate, RUN_TICKS } from './sim';
 import { Saved, RunRecord, addRecord, BoardEntry } from './store';
+
+export const RUN_IDLE_MS = 25_000;
+
+export function isRunIdle(lastActivityMs: number, nowMs: number): boolean {
+  return nowMs - lastActivityMs >= RUN_IDLE_MS;
+}
+
+export function normalizeDisplayName(value: string | undefined, fallback: string): string {
+  const cleaned = (value ?? '')
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  return Array.from(cleaned).slice(0, 14).join('').trim() || fallback;
+}
 
 export function freshSaved(): Saved {
   const queue = seedRecords(4);
@@ -25,6 +40,8 @@ export interface Outcome {
   beatGhost: boolean;
   ghostBonus: number;
   mult: number;
+  collectibles: number;
+  bonus: number;
 }
 
 /** Score a finished input log against the previous stranger. Re-simulates, so it never trusts the live state. */
@@ -32,12 +49,13 @@ export function evaluate(prev: RunRecord, inputs: readonly number[]): Outcome {
   const fin = simulate(prev.left, inputs).final;
   const chain = nextChain(prev.chain, fin.pickups);
   const beat = fin.s > prev.s;
-  const score = scoreRun(fin.s, chain, beat);
+  const bonus = fin.collectibleScore;
+  const score = scoreRun(fin.s, chain, beat, bonus);
   const ghostBonus = beat ? GHOST_BONUS : 0;
   const mult = 1 + 0.25 * chain;
   return {
     score, base: Math.floor(Math.max(0, fin.s) / 10), chain, prevChain: prev.chain, pickups: fin.pickups,
-    progress: fin.s, beatGhost: beat, ghostBonus, mult,
+    progress: fin.s, beatGhost: beat, ghostBonus, mult, collectibles: fin.collectibles, bonus,
   };
 }
 
@@ -57,15 +75,17 @@ export function defaultGifts(from: string, already: readonly Gift[] = []): Gift[
 }
 
 /** Store a completed turn and mark the previous stranger as helped if their gift was used. */
-export function commitRun(d: Saved, prev: RunRecord, inputs: readonly number[], left: Gift[]): { saved: Saved; record: RunRecord; outcome: Outcome } {
+export function commitRun(d: Saved, prev: RunRecord, inputs: readonly number[], left: Gift[], displayName?: string): { saved: Saved; record: RunRecord; outcome: Outcome } {
   const outcome = evaluate(prev, inputs);
   const id = d.nextId;
-  const name = callsign(id);
+  const name = normalizeDisplayName(displayName, callsign(id));
+  const giftsLeft = (left.length > 0 ? left : defaultGifts(name)).slice(0, MAX_GIFTS_LEFT);
   const record: RunRecord = {
     id, name, seeded: false, inputs: encodeInputs(inputs.slice(0, RUN_TICKS)), gifts: prev.left,
-    left: left.map((g) => ({ ...g, from: name })), chain: outcome.chain, score: outcome.score,
+    left: giftsLeft.map((g) => ({ ...g, from: name })),
+    chain: outcome.chain === CHAIN_MAX ? 0 : outcome.chain, score: outcome.score,
     s: outcome.progress, pickups: outcome.pickups, helped: 0,
   };
   const queue = d.queue.map((r) => (r.id === prev.id && outcome.pickups > 0 ? { ...r, helped: r.helped + 1 } : r));
-  return { saved: addRecord({ ...d, queue }, record), record, outcome };
+  return { saved: addRecord({ ...d, queue }, record, outcome.chain), record, outcome };
 }

@@ -13,6 +13,7 @@ const CRUISE = 230;
 const BOOST_SPEED = 400;
 export const BOOST_TICKS = 150;
 const PICKUP_R = 34;
+export const COLLECTIBLE_POINTS = 100;
 export const HAZARD_R = 16;
 const CAR_R = 14;
 const WARP_FRAC = 0.14;
@@ -25,13 +26,22 @@ export const HAZARDS: Hazard[] = [
   { u: 0.12, lat: 14 }, { u: 0.31, lat: -14 }, { u: 0.47, lat: 12 }, { u: 0.66, lat: -12 }, { u: 0.83, lat: 10 },
 ];
 export const hazardPos: Pt[] = HAZARDS.map((h) => roadPos(h.u, h.lat));
+const COLLECTIBLE_LAYOUT = [
+  { u: 0.045, lat: -5 }, { u: 0.22, lat: 5 }, { u: 0.4, lat: -5 },
+  { u: 0.58, lat: 5 }, { u: 0.76, lat: -5 }, { u: 0.94, lat: 5 },
+];
 
 export interface Course {
   gifts: Gift[];
   giftPos: Pt[];
+  collectiblePos: Pt[];
 }
 export function makeCourse(gifts: readonly Gift[]): Course {
-  return { gifts: [...gifts], giftPos: gifts.map((g) => roadPos(g.u, Math.max(-MAX_LAT, Math.min(MAX_LAT, g.lat)))) };
+  return {
+    gifts: [...gifts],
+    giftPos: gifts.map((g) => roadPos(g.u, Math.max(-MAX_LAT, Math.min(MAX_LAT, g.lat)))),
+    collectiblePos: COLLECTIBLE_LAYOUT.map((c) => roadPos(c.u, c.lat)),
+  };
 }
 
 export interface SimState {
@@ -50,13 +60,17 @@ export interface SimState {
   hitCd: number;
   stun: number;
   picked: boolean[];
+  collected: boolean[];
   hazOff: boolean[];
   pickups: number;
+  collectibles: number;
+  collectibleScore: number;
   hits: number;
 }
 
 export type SimEvent =
   | { kind: 'gift'; index: number }
+  | { kind: 'collectible'; index: number }
   | { kind: 'wall' }
   | { kind: 'hazard'; index: number }
   | { kind: 'block' }
@@ -81,7 +95,8 @@ export function initState(course: Course): SimState {
   return {
     tick: 0, x: p.x, y: p.y, h: Math.atan2(p.ty, p.tx), v: 0, s: 0, seg: 0, lat: 0,
     boost: 0, shield: false, hitCd: 0, stun: 0,
-    picked: course.gifts.map(() => false), hazOff: HAZARDS.map(() => false), pickups: 0, hits: 0,
+    picked: course.gifts.map(() => false), collected: course.collectiblePos.map(() => false),
+    hazOff: HAZARDS.map(() => false), pickups: 0, collectibles: 0, collectibleScore: 0, hits: 0,
   };
 }
 
@@ -149,6 +164,15 @@ export function step(st: SimState, course: Course, steerInt: number): SimEvent[]
     st.pickups++;
     ev.push({ kind: 'gift', index: i });
     applyGift(st, course.gifts[i].type, ev);
+  }
+  for (let i = 0; i < course.collectiblePos.length; i++) {
+    if (st.collected[i]) continue;
+    const cp = course.collectiblePos[i];
+    if (Math.hypot(st.x - cp.x, st.y - cp.y) >= PICKUP_R) continue;
+    st.collected[i] = true;
+    st.collectibles++;
+    st.collectibleScore += COLLECTIBLE_POINTS;
+    ev.push({ kind: 'collectible', index: i });
   }
   st.tick++;
   return ev;

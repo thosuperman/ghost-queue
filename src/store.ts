@@ -87,8 +87,8 @@ export function clear(kv: KV): void {
   kv.removeItem(KEY);
 }
 
-export function addRecord(d: Saved, rec: RunRecord): Saved {
-  const board = [...d.board, { name: rec.name, score: rec.score, chain: rec.chain }]
+export function addRecord(d: Saved, rec: RunRecord, completedChain = rec.chain): Saved {
+  const board = [...d.board, { name: rec.name, score: rec.score, chain: completedChain }]
     .sort((a, b) => b.score - a.score)
     .slice(0, BOARD_KEEP);
   return { ...d, nextId: Math.max(d.nextId, rec.id + 1), queue: [...d.queue, rec].slice(-QUEUE_KEEP), board };
