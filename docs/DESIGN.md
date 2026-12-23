@@ -18,7 +18,11 @@ One visitor at a time, about 60 seconds per leg, no tutorial. The first screen m
 - A gift only reaches the **next** player and can be collected once. A run is a pure function of its saved gift layout and fixed-step inputs.
 - **Chain of Nine.** Collecting help from the previous stranger extends the shared chain by one; skipping it breaks the chain to zero. A ninth completed leg receives the full ×3.25 score multiplier, shows a celebration, and stores the next player's starting chain as zero.
 - Each coin is worth 50 points before the chain multiplier. Score is `(distance in px / 10 + collected points + 300 if ahead of the previous ghost) × multiplier`.
-- The previous stranger's record counts how many later players used their help (`helped`), shown on the attract screen.
+- The previous stranger's record counts whether the next player used their help (`helped`). The "SENT!" screen names who helped you.
+
+## Crowd screen
+
+`board.html` is for a second display in the same browser. It reads the saved queue (`src/board-model.ts`) and receives live messages from the game window over a `BroadcastChannel` (`src/live.ts`). It shows the current chain with names, who helped whom, the top runs, and a full-width highlight at the moment a gift is used. That is the giver's reward: they usually finish their turn only a minute before it happens.
 
 ## Determinism
 
@@ -34,8 +38,7 @@ The core differentiator is a stranger-to-stranger gift: the previous visitor's c
 
 ## Booth and release boundaries
 
-- Second-screen chain display, QR share card, daily or event-wide leaderboards.
-- A visible "your gift helped player N" payoff for the giver beyond the title-screen counter (the giver has left by then; needs the second screen).
+- QR share card, daily or event-wide leaderboards.
 - More tracks or music; sound effects are synthesised and use no external assets.
 - Physical touchscreen/gamepad testing (scripted touch events only so far) and fresh cold playtests; see `docs/PLAYTEST_GATE.md`. Automation is not a substitute for the gate.
 - GRID data (optional, not used).

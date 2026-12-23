@@ -1,0 +1,68 @@
+1
+00:00:01,497 --> 00:00:06,847
+At an event booth, you play for a minute, walk away, and nobody knows you were there.
+
+2
+00:00:06,847 --> 00:00:11,307
+Ghost Queue fixes that. The next player finds what you left behind.
+
+3
+00:00:14,100 --> 00:00:19,800
+This is the first screen. The last player, Lucky Moth, left you a charge pad.
+
+4
+00:00:19,800 --> 00:00:27,230
+One button starts the game. Drive through the glowing marker, and a stranger has just helped you.
+
+5
+00:00:30,133 --> 00:00:35,643
+The car follows the road by itself. Hold a side to drift, let go to straighten.
+
+6
+00:00:35,643 --> 00:00:44,343
+Collect coins, avoid the red hazards, and see how you compare with Lucky Moth's ghost, replayed exactly as they drove it.
+
+7
+00:00:45,949 --> 00:00:49,279
+After sixty seconds, it is your turn to help.
+
+8
+00:00:49,279 --> 00:00:55,039
+Choose one gift, add your name if you like, and place it anywhere on the road.
+
+9
+00:00:55,039 --> 00:00:58,319
+Someone you will never meet will find it.
+
+10
+00:00:59,655 --> 00:01:05,105
+Now the next player steps up, and the screen for the crowd is watching.
+
+11
+00:01:05,105 --> 00:01:10,105
+When they reach Mina's gift, everyone sees it, including Mina.
+
+12
+00:01:12,680 --> 00:01:17,910
+Each gift that gets used adds a link to the chain. Miss one, and it breaks.
+
+13
+00:01:17,910 --> 00:01:24,290
+Reach nine strangers in a row, and the last one scores more than three times the points.
+
+14
+00:01:27,693 --> 00:01:37,213
+Every run is stored as steering inputs, and replayed by a fixed sixty-step-per-second simulation, so ghosts are exact.
+
+15
+00:01:37,213 --> 00:01:40,273
+It all runs offline, with no accounts.
+
+16
+00:01:40,273 --> 00:01:48,183
+JetBrains Junie rebuilt the loop around the gift, using the IDE's inspections, build and tests.
+
+17
+00:01:49,613 --> 00:01:53,663
+Ghost Queue. Find a gift. Leave a gift.
+

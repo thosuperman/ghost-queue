@@ -12,9 +12,12 @@ Do not begin heavy polish or claim the game is submission-ready until five fresh
 
 Browser checks on 2026-12-23 (installed Chrome driven by a script, not people):
 
+- Run again after the steering change and the crowd screen were added; these are the results of that second round.
 - 20 turns of the built game with the browser set offline after loading: 20 finished, no stuck state, no page errors, no network requests. They were four sessions of five turns at 6× speed. The autopilot is deterministic, so all four sessions played the same five turns.
-- One full-speed turn steered with key presses and one with touch events: 65 s and 66 s from Play to result. In both, the gift was collected and the turn reached the "sent" screen.
+- One full-speed turn steered with key presses and one with touch events: about 66 s and 69 s from Play to result. In both, the gift was collected and the turn reached the "sent" screen.
 - Separately: a ninth link (chain set to 8 beforehand) paid ×3.25 and restarted the chain; walking away mid-run saved nothing; walking away at the result left a shield; saved data survived a reload; sound was produced after a tap.
+- The crowd screen, open in a second window, followed every step of a turn: waiting, playing, gift used, choosing, sent.
+- Simulated players with 0.2 s, 0.35 s and 0.6 s of reaction delay all collected the gift and out-scored a player who does nothing. This is a model, not evidence about people.
 - Not covered: a physical touchscreen, a gamepad, real speakers, and any human player.
 
 Automation evidence (not a gate pass): the current Vitest suite validates deterministic replay, a seeded gift pickup within 20 seconds, and a 25-turn logic-only queue soak. It does not exercise browser offline mode, physical controls, or cold-player comprehension.

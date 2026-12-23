@@ -70,7 +70,8 @@ export class Game {
       this.nameInput.addEventListener('focus', () => this.noteActivity());
       this.nameInput.addEventListener('pointerdown', () => this.noteActivity());
     }
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Draw at the display's own resolution, so the game stays sharp full-screen on a booth monitor.
+    const dpr = Math.min(3, Math.max(1, (Math.max(canvas.clientWidth, window.screen.width) / W) * (window.devicePixelRatio || 1)));
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     this.g = canvas.getContext('2d')!;

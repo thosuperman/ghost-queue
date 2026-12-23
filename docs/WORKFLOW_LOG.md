@@ -14,3 +14,8 @@ What each tool actually did, including what did not work. Dated entries, newest 
 - **JetBrains Air / Junie**: not used.
 - **TypeScript compiler, Vitest, Vite**: used from the terminal for type checks, 18 unit tests and the static build.
 - **Browser pane**: used to play the built game (title, countdown, run, gift pickup banner, result, next player's run with the new gifts, `R` reset). Finding: the pane throttles animation when not in view, so real-time play looked slow; the `?autoplay&fast` QA flags were added to get around that.
+
+## 2026-12-23
+
+- **Junie session**: see `ai-workflow.md`.
+- **Browser checks and later changes** (steering, crowd screen, layout, video tools): done from the terminal with an AI coding agent, the TypeScript compiler, Vitest, Vite, and installed Chrome driven by Playwright. No JetBrains tool was used for this part; the IDE's MCP server was not reachable from that session.

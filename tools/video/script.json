@@ -1,0 +1,14 @@
+{
+ "voice": "Daniel",
+ "rate": 175,
+ "scenes": [
+  {"id": "hook", "title": "", "text": "At an event booth, you play for a minute, walk away, and nobody knows you were there. Ghost Queue fixes that. The next player finds what you left behind."},
+  {"id": "receive", "title": "Receive", "text": "This is the first screen. The last player, Lucky Moth, left you a charge pad. One button starts the game. Drive through the glowing marker, and a stranger has just helped you."},
+  {"id": "drive", "title": "Drive", "text": "The car follows the road by itself. Hold a side to drift, let go to straighten. Collect coins, avoid the red hazards, and see how you compare with Lucky Moth's ghost, replayed exactly as they drove it."},
+  {"id": "give", "title": "Give", "text": "After sixty seconds, it is your turn to help. Choose one gift, add your name if you like, and place it anywhere on the road. Someone you will never meet will find it."},
+  {"id": "crowd", "title": "Crowd screen", "text": "Now the next player steps up, and the screen for the crowd is watching. When they reach Mina's gift, everyone sees it, including Mina."},
+  {"id": "nine", "title": "Chain of Nine", "text": "Each gift that gets used adds a link to the chain. Miss one, and it breaks. Reach nine strangers in a row, and the last one scores more than three times the points."},
+  {"id": "build", "title": "How it is built", "text": "Every run is stored as steering inputs, and replayed by a fixed sixty-step-per-second simulation, so ghosts are exact. It all runs offline, with no accounts. JetBrains Junie rebuilt the loop around the gift, using the IDE's inspections, build and tests."},
+  {"id": "close", "title": "", "text": "Ghost Queue. Find a gift. Leave a gift."}
+ ]
+}

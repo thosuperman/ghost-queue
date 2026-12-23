@@ -18,7 +18,16 @@ npm run build
 npm run preview
 ```
 
-Then open `http://127.0.0.1:4173`. Attract screen has one large `PLAY` button. Steer with the left/right arrows or `A`/`D`, a gamepad left stick, or by holding the left/right side of the screen. On the result screen, choose one gift and place it on the road; the optional display name is attached to the gift the next stranger receives. `R` or `Esc` abandons an unfinished leg without saving it (on the result screen it leaves the default shield), `M` mutes, and `Shift+R` on the attract screen clears local data and reseeds the demo.
+Then open `http://127.0.0.1:4173` and press Space or tap `PLAY`. The car follows the road; hold ← or → (or `A`/`D`, a gamepad stick, or a side of the screen) to drift across it, and let go to straighten. After 60 seconds, choose one gift and place it on the road for the next player.
+
+| Key | What it does |
+| --- | --- |
+| `R` or `Esc` | Back to the first screen. An unfinished run is not saved; on the result screen a shield is left |
+| `B` on the first screen | Opens the crowd screen |
+| `M` | Mute |
+| `Shift+R` on the first screen | Clears saved runs and starts from the four seeded ones |
+
+**Crowd screen:** put `board.html` on a second display, in a window of the same browser. It shows the chain, who helped whom and the top runs, and lights up when a gift is used. It needs no network.
 
 The built game uses only files in `dist/`: no accounts, network calls, remote fonts, CDNs, or external assets. Serve that folder with a local static server (`file://` blocks module scripts). Runs and the leaderboard stay in browser local storage. During a leg, 25 seconds without input returns to attract mode without committing that leg or changing the chain/board.
 
@@ -30,7 +39,7 @@ npm test           # unit tests (ghost determinism, gift rules, turn flow)
 npm run typecheck
 ```
 
-Status: core loop implemented; the five-person cold playtest gate is **pending** and heavy polish is on hold until it is run. See `docs/DESIGN.md` for the loop and rules, `docs/PLAYTEST_GATE.md` for the scorecard, `docs/DEMO_SCRIPT.md` for the capture outline, and `docs/ai-workflow.md` for dated, truthful IDE/agent evidence. `docs/WORKFLOW_LOG.md` is an earlier historical log.
+Status: complete and checked by automated runs; the five-person playtest has **not been run**. See `docs/DESIGN.md` for the rules, `docs/PLAYTEST_GATE.md` for checks and the playtest sheet, `docs/ai-workflow.md` and `docs/WORKFLOW_LOG.md` for how JetBrains tools were used, and `submission/` for the entry. `tools/video/make.sh` rebuilds the demo video.
 
 ## Licence
 
