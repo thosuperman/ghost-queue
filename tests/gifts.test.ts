@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAIN_MAX, Gift, MAX_GIFTS_LEFT, multiplier, nextChain, placeGift, scoreRun, validatePlacement } from '../src/gifts';
 import { COLLECTIBLE_POINTS, HAZARDS, initState, makeCourse, step, hazardPos, BOOST_TICKS, simulate } from '../src/sim';
 import { L, pointAt, roadPos } from '../src/track';
-import { freshSaved, previous, commitRun, evaluate, isRunIdle, normalizeDisplayName } from '../src/session';
+import { freshSaved, previous, commitRun, evaluate, frameDelta, isRunIdle, normalizeDisplayName } from '../src/session';
 import { autopilot, pursuit } from '../src/bots';
 import { load, memoryKV, save } from '../src/store';
 
@@ -183,6 +183,12 @@ describe('turn flow: help passed from stranger to stranger', () => {
     expect(normalizeDisplayName('abcdefghijklmnop', 'Fallback')).toBe('abcdefghijklmn');
     expect(isRunIdle(1000, 1000 + 24_999)).toBe(false);
     expect(isRunIdle(1000, 1000 + 25_000)).toBe(true);
+  });
+
+  it('never runs the clock backwards or jumps after a stall', () => {
+    expect(frameDelta(995, 1000)).toBe(0); // first animation frame can be older than start()
+    expect(frameDelta(1016, 1000)).toBeCloseTo(0.016);
+    expect(frameDelta(9000, 1000)).toBe(0.1);
   });
 
   it('persists completed progress locally and leaves abandoned runs uncommitted', () => {

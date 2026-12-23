@@ -11,6 +11,14 @@ export function isRunIdle(lastActivityMs: number, nowMs: number): boolean {
   return nowMs - lastActivityMs >= RUN_IDLE_MS;
 }
 
+/**
+ * Seconds since the last frame, kept in 0..0.1. The first animation frame can carry a timestamp
+ * slightly older than performance.now(), so the raw difference can be negative.
+ */
+export function frameDelta(nowMs: number, lastMs: number): number {
+  return Math.max(0, Math.min(0.1, (nowMs - lastMs) / 1000));
+}
+
 export function normalizeDisplayName(value: string | undefined, fallback: string): string {
   const cleaned = (value ?? '')
     .normalize('NFKC')

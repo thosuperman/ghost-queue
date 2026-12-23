@@ -37,7 +37,7 @@ The core differentiator is a stranger-to-stranger gift: the previous visitor's c
 - Second-screen chain display, QR share card, daily or event-wide leaderboards.
 - A visible "your gift helped player N" payoff for the giver beyond the title-screen counter (the giver has left by then; needs the second screen).
 - More tracks or music; sound effects are synthesised and use no external assets.
-- Physical touch/gamepad testing and fresh cold playtests; see `docs/PLAYTEST_GATE.md`. Automation is not a substitute for the gate.
+- Physical touchscreen/gamepad testing (scripted touch events only so far) and fresh cold playtests; see `docs/PLAYTEST_GATE.md`. Automation is not a substitute for the gate.
 - GRID data (optional, not used).
 - Opening `dist/index.html` by double-click does not work (browsers block module scripts from `file://`); serve the folder instead.
 
@@ -45,6 +45,6 @@ The core differentiator is a stranger-to-stranger gift: the previous visitor's c
 
 The built `dist/` contains the complete runtime. It makes no network requests and uses local storage for the queue and leaderboard. The game returns to attract after 25 seconds of no activity during a run without committing it; a completed result idle for 25 seconds is saved with a default shield.
 
-`tests/determinism.test.ts` verifies ghost replay parity. The current unit suite also checks pickup/score, named gifts, ninth-leg rollover, persistence, idle threshold, and a 25-turn logic-only soak. These checks do not claim the 20-run offline browser gate has passed.
+`tests/determinism.test.ts` verifies ghost replay parity. The current unit suite also checks pickup/score, named gifts, ninth-leg rollover, persistence, idle threshold, and a 25-turn logic-only soak. Scripted browser runs, including 20 offline turns, are recorded in `docs/PLAYTEST_GATE.md`.
 
 `?autoplay` makes the page play whole turns by itself; add `&fast` to run it 6× faster. Use it for automation only, not as evidence of cold usability.
