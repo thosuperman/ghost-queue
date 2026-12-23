@@ -8,6 +8,8 @@ Original names, art and assets only. No Riot Games or Cloud9 IP, logos or likene
 
 Each gift uses an icon and text label as well as a distinct color, so identifying help does not depend on color alone.
 
+**Play it:** https://ghostqueue.hayaix.tech
+
 ## Play
 
 Needs Node 20 or newer to build. Build once before taking the booth machine offline:
@@ -39,7 +41,7 @@ npm test           # unit tests (ghost determinism, gift rules, turn flow)
 npm run typecheck
 ```
 
-Status: complete and checked by automated runs; the five-person playtest has **not been run**. See `docs/DESIGN.md` for the rules, `docs/PLAYTEST_GATE.md` for checks and the playtest sheet, `docs/ai-workflow.md` and `docs/WORKFLOW_LOG.md` for how JetBrains tools were used, and `submission/` for the entry. `tools/video/make.sh` rebuilds the demo video.
+Status: complete and checked by automated runs; the five-person playtest has **not been run**. See `docs/DESIGN.md` for the rules, `docs/PLAYTEST_GATE.md` for checks and the playtest sheet, `docs/ai-workflow.md` and `docs/WORKFLOW_LOG.md` for how JetBrains tools were used, `docs/DEPLOYMENT.md` for the live demo, and `submission/` for the entry. `tools/video/make.sh` rebuilds the demo video.
 
 ## Licence
 

@@ -10,16 +10,15 @@
 | Original names, art and assets | All drawn or generated in code | Done |
 | Open-source licence | `LICENSE` (MIT) | Done |
 | Run instructions | `README.md` | Done |
-| Text description | `submission/devpost-description.md` | Done; needs the demo and video links |
+| Text description | `submission/devpost-description.md` | Done; needs the video link |
 | Demo video under 3 minutes | `submission/demo-video.mp4` (1:54), captions in `.srt` | File ready; owner uploads to YouTube as Public |
-| Working demo link | To be deployed | Open |
+| Working demo link | https://ghostqueue.hayaix.tech | Done, checked 24 December 2026 |
 | Public repository | Private until submission | Owner |
 | Playtest with five people | `docs/PLAYTEST_GATE.md` | Not run |
 
 ## Owner steps, in order
 
-1. Run the five-person playtest. If the game changes because of it, rebuild the video.
-2. Approve the public demo address, then add it to `devpost-description.md`.
-3. Upload the video, then add its link.
-4. Make the repository public.
-5. Fill in Devpost from `devpost-description.md`, choose Category 3, upload the cover and screenshots, and submit.
+1. Run the five-person playtest. If the game changes because of it, rebuild the video and run `deploy/deploy.sh`.
+2. Upload the video, then add its link.
+3. Make the repository public.
+4. Fill in Devpost from `devpost-description.md`, choose Category 3, upload the cover and screenshots, and submit.

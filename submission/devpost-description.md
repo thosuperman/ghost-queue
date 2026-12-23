@@ -9,8 +9,8 @@ Copy each section into the matching Devpost field.
 **Category:** 3 — Event Mini Game
 
 **Links**
-- Live demo: *(add after deployment)*
-- Crowd screen: *(same address, `/board.html`)*
+- Live demo: https://ghostqueue.hayaix.tech (no sign-in; works on desktop, and on a phone held sideways)
+- Crowd screen: https://ghostqueue.hayaix.tech/board.html (open it in the same browser as the game)
 - Repository: https://github.com/thosuperman/ghost-queue
 - Video: *(YouTube link after upload)*
 - AI-powered workflow log (bonus): https://github.com/thosuperman/ghost-queue/blob/main/docs/ai-workflow.md
