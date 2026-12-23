@@ -39,7 +39,8 @@ export interface KV {
   removeItem(k: string): void;
 }
 
-const KEY = 'ghostqueue.v1';
+// Bump when the physics change: stored input logs only replay correctly under the rules they were made with.
+const KEY = 'ghostqueue.v2';
 export const QUEUE_KEEP = 12;
 export const BOARD_KEEP = 10;
 

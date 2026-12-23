@@ -1,6 +1,6 @@
 // Seeded stand-ins for earlier strangers, so a lone player always races a ghost and finds gifts.
 import { callsign, Gift, nextChain, scoreRun } from './gifts';
-import { simulate, initState, makeCourse, step, RUN_TICKS, SimState, HAZARDS } from './sim';
+import { simulate, initState, makeCourse, step, RUN_TICKS, STEER_ANGLE, SimState, HAZARDS } from './sim';
 import { L, pointAt } from './track';
 import { encodeInputs } from './replay';
 import type { RunRecord } from './store';
@@ -19,13 +19,17 @@ function mulberry32(seed: number): () => number {
 /** Steering input that aims at a point `look` px ahead on the road, `aim` px off the centre line. */
 export function pursuit(st: SimState, look: number, aim: number): number {
   const p = pointAt(st.s + look);
-  const diff = Math.atan2(p.y + p.ny * aim - st.y, p.x + p.nx * aim - st.x) - st.h;
+  const here = pointAt(st.s);
+  const diff = Math.atan2(p.y + p.ny * aim - st.y, p.x + p.nx * aim - st.x) - Math.atan2(here.ty, here.tx);
   const wrapped = Math.atan2(Math.sin(diff), Math.cos(diff));
-  return Math.round(Math.max(-1, Math.min(1, wrapped * 2.4)) * 127) | 0;
+  return Math.round(Math.max(-1, Math.min(1, wrapped / STEER_ANGLE)) * 127) | 0;
 }
 
-/** Deterministic autopilot: same gifts and seed always give the same input log. */
-export function autopilot(gifts: readonly Gift[], seed: number, skill = 1): number[] {
+/**
+ * Deterministic autopilot: same gifts and seed always give the same input log.
+ * `slips` is how many times in the run it oversteers for a moment, like a first-time player.
+ */
+export function autopilot(gifts: readonly Gift[], seed: number, skill = 1, slips = 0): number[] {
   const rnd = mulberry32(seed);
   const course = makeCourse(gifts);
   const st = initState(course);
@@ -52,19 +56,26 @@ export function autopilot(gifts: readonly Gift[], seed: number, skill = 1): numb
       const ahead = (((HAZARDS[i].u * L - cur) % L) + L) % L;
       if (ahead < 190) aim = -Math.sign(HAZARDS[i].lat) * 30;
     }
-    const inp = pursuit(st, look, aim);
+    const slipping = slips > 0 && t > 300 && t % Math.floor(RUN_TICKS / slips) < SLIP_TICKS;
+    const inp = slipping ? 127 : pursuit(st, look, aim);
     inputs.push(inp);
     step(st, course, inp);
   }
   return inputs;
 }
 
+/** Length of one oversteer, in ticks. */
+const SLIP_TICKS = 90;
+
 const SEED_PLACEMENTS: Array<Array<[Gift['type'], number, number]>> = [
   [['charge', 0.2, -8]],
   [['decoy', 0.25, 6]],
   [['shield', 0.3, -6]],
-  [['charge', 0.16, 8]],
+  [['charge', 0.16, -30]],
 ];
+
+/** Enough mistakes that a first-time player can finish ahead of the seeded ghosts. */
+const SEED_SLIPS = 20;
 
 /** Build the seeded history: strangers 1..count, each using the previous one's gifts. */
 export function seedRecords(count = 4): RunRecord[] {
@@ -74,7 +85,7 @@ export function seedRecords(count = 4): RunRecord[] {
   let prevS = 0;
   for (let id = 1; id <= count; id++) {
     const name = callsign(id);
-    const inputs = autopilot(prevGifts, 1000 + id, 0.6 + (id % 3) * 0.2);
+    const inputs = autopilot(prevGifts, 1000 + id, 0.6 + (id % 3) * 0.2, SEED_SLIPS);
     const res = simulate(prevGifts, inputs).final;
     const chain = nextChain(prevChain, res.pickups);
     const left: Gift[] = SEED_PLACEMENTS[(id - 1) % SEED_PLACEMENTS.length].map(([type, u, lat]) => ({ type, u, lat, from: name }));

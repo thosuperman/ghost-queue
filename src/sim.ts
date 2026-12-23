@@ -8,15 +8,21 @@ export const DT = 1 / TICKS_PER_SEC;
 export const RUN_SECONDS = 60;
 export const RUN_TICKS = RUN_SECONDS * TICKS_PER_SEC;
 
-const TURN = 3.1;
+/** Full steering points the car this far off the road's direction, in radians. */
+export const STEER_ANGLE = 0.6;
+/** How fast the car swings to that angle, in radians per second. */
+const TURN = 5;
 const CRUISE = 230;
 const BOOST_SPEED = 400;
 export const BOOST_TICKS = 150;
-const PICKUP_R = 34;
-export const COLLECTIBLE_POINTS = 100;
+const PICKUP_R = 28;
+const COIN_R = 24;
+export const COLLECTIBLE_POINTS = 50;
 export const HAZARD_R = 16;
 const CAR_R = 14;
 const WARP_FRAC = 0.14;
+/** Scraping along a wall never drops the car below this speed, so a newcomer cannot get stuck. */
+const SCRAPE_MIN = 130;
 
 export interface Hazard {
   u: number;
@@ -27,8 +33,8 @@ export const HAZARDS: Hazard[] = [
 ];
 export const hazardPos: Pt[] = HAZARDS.map((h) => roadPos(h.u, h.lat));
 const COLLECTIBLE_LAYOUT = [
-  { u: 0.045, lat: -5 }, { u: 0.22, lat: 5 }, { u: 0.4, lat: -5 },
-  { u: 0.58, lat: 5 }, { u: 0.76, lat: -5 }, { u: 0.94, lat: 5 },
+  { u: 0.045, lat: -28 }, { u: 0.22, lat: 28 }, { u: 0.4, lat: -28 },
+  { u: 0.58, lat: 28 }, { u: 0.76, lat: -28 }, { u: 0.94, lat: 28 },
 ];
 
 export interface Course {
@@ -60,7 +66,9 @@ export interface SimState {
   hitCd: number;
   stun: number;
   picked: boolean[];
+  /** Coins taken on the current lap; they come back on the next one. */
   collected: boolean[];
+  lap: number;
   hazOff: boolean[];
   pickups: number;
   collectibles: number;
@@ -95,7 +103,7 @@ export function initState(course: Course): SimState {
   return {
     tick: 0, x: p.x, y: p.y, h: Math.atan2(p.ty, p.tx), v: 0, s: 0, seg: 0, lat: 0,
     boost: 0, shield: false, hitCd: 0, stun: 0,
-    picked: course.gifts.map(() => false), collected: course.collectiblePos.map(() => false),
+    picked: course.gifts.map(() => false), collected: course.collectiblePos.map(() => false), lap: 0,
     hazOff: HAZARDS.map(() => false), pickups: 0, collectibles: 0, collectibleScore: 0, hits: 0,
   };
 }
@@ -112,7 +120,7 @@ function crash(st: SimState, ev: SimEvent[], kind: 'wall' | 'hazard', index = 0)
     return;
   }
   st.hits++;
-  st.v *= kind === 'wall' ? 0.55 : 0.35;
+  st.v *= kind === 'wall' ? 0.75 : 0.35;
   if (kind === 'hazard') st.stun = 20;
   ev.push(kind === 'wall' ? { kind: 'wall' } : { kind: 'hazard', index });
 }
@@ -125,7 +133,10 @@ export function step(st: SimState, course: Course, steerInt: number): SimEvent[]
   if (st.stun > 0) st.stun--;
   if (st.hitCd > 0) st.hitCd--;
 
-  st.h = wrapAngle(st.h + steer * TURN * DT);
+  // Steering drifts the car across the road; letting go straightens it. The road's own bends need no input.
+  const road = pointAt(st.s);
+  const turn = wrapAngle(Math.atan2(road.ty, road.tx) + steer * STEER_ANGLE - st.h);
+  st.h = wrapAngle(st.h + Math.max(-TURN * DT, Math.min(TURN * DT, turn)));
   const target = st.stun > 0 ? 110 : st.boost > 0 ? BOOST_SPEED : CRUISE;
   st.v += Math.max(-300 * DT, Math.min(260 * DT, target - st.v));
   st.x += Math.cos(st.h) * st.v * DT;
@@ -148,7 +159,7 @@ export function step(st: SimState, course: Course, steerInt: number): SimEvent[]
     st.lat = HALF_W * side;
     st.h = wrapAngle(st.h + wrapAngle(Math.atan2(c.ty, c.tx) - st.h) * 0.35);
     if (st.hitCd === 0) crash(st, ev, 'wall');
-    else st.v *= 0.97;
+    else if (st.v > SCRAPE_MIN) st.v *= 0.985;
   }
 
   for (let i = 0; i < hazardPos.length; i++) {
@@ -165,10 +176,15 @@ export function step(st: SimState, course: Course, steerInt: number): SimEvent[]
     ev.push({ kind: 'gift', index: i });
     applyGift(st, course.gifts[i].type, ev);
   }
+  const lap = Math.floor(st.s / L);
+  if (lap > st.lap) {
+    st.lap = lap;
+    st.collected.fill(false);
+  }
   for (let i = 0; i < course.collectiblePos.length; i++) {
     if (st.collected[i]) continue;
     const cp = course.collectiblePos[i];
-    if (Math.hypot(st.x - cp.x, st.y - cp.y) >= PICKUP_R) continue;
+    if (Math.hypot(st.x - cp.x, st.y - cp.y) >= COIN_R) continue;
     st.collected[i] = true;
     st.collectibles++;
     st.collectibleScore += COLLECTIBLE_POINTS;

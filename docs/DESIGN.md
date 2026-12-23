@@ -5,7 +5,7 @@
 One visitor at a time, about 60 seconds per leg, no tutorial. The first screen makes the gift handoff the headline.
 
 1. **Attract.** Large `PLAY` button; “THE LAST PLAYER LEFT YOU A GIFT”; a named example such as “Mina left you a shield”; one-line steer/leave-help instruction; previous ghost and gift marker visible. Space/Enter, click/tap, or gamepad A starts.
-2. **Run (60 s).** Original loop track; the car cruises while the player steers with arrows/A-D, a gamepad left stick, or by holding a screen side. Five hazards and score collectibles are deterministic. The road edge is a wall.
+2. **Run (60 s).** Original loop track; the car cruises and follows the bends by itself. Holding a side (arrows/A-D, gamepad left stick, or a screen half) drifts it across the road and letting go straightens it. Five hazards and six coins are deterministic; the coins sit off the centre line and come back each lap. The road edge is a wall that slows the car but cannot trap it.
 3. **Receive help.** The previous stranger's chosen display name and gift type are shown in a banner as the marker is collected (for example, “Mina left you a shield”). Each gift has an icon and text label as well as a distinct, color-blind-conscious color; the message never relies on hue alone. The seeded first gift is tested to be reachable within the first 20 seconds; the attract screen already demonstrates the gift.
 4. **Ghost as context.** The previous stranger's input log is replayed as a translucent car; a live distance gap is shown. It is not the headline mechanic: the visitor receives help from the previous stranger and then becomes the helper for the next one.
 5. **Result and give back.** Score, chain position and multiplier, followed by one gift choice and optional display name. Click/tap a gift and a road position, or use arrows/D-pad and Space/gamepad A. If a completed result is left idle for 25 seconds, a default shield is committed for the next player.
@@ -17,7 +17,7 @@ One visitor at a time, about 60 seconds per leg, no tutorial. The first screen m
 - Types: **Shield** (absorbs the next crash), **Skip gate** (jumps you 14 % of a lap ahead), **Decoy** (removes the next two hazards ahead for the rest of your run), **Charge pad** (2.5 s speed boost).
 - A gift only reaches the **next** player and can be collected once. A run is a pure function of its saved gift layout and fixed-step inputs.
 - **Chain of Nine.** Collecting help from the previous stranger extends the shared chain by one; skipping it breaks the chain to zero. A ninth completed leg receives the full ×3.25 score multiplier, shows a celebration, and stores the next player's starting chain as zero.
-- Each collectible is worth 100 points before the chain multiplier. Score is `(distance in px / 10 + collected points + 300 if ahead of the previous ghost) × multiplier`.
+- Each coin is worth 50 points before the chain multiplier. Score is `(distance in px / 10 + collected points + 300 if ahead of the previous ghost) × multiplier`.
 - The previous stranger's record counts how many later players used their help (`helped`), shown on the attract screen.
 
 ## Determinism

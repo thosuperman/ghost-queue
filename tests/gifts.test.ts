@@ -110,7 +110,7 @@ describe('gift pickup in the sim', () => {
 });
 
 describe('score collectibles', () => {
-  it('collects a fixed score item once per run', () => {
+  it('collects a coin once per lap and brings it back on the next lap', () => {
     const course = makeCourse([]);
     const st = initState(course);
     const first = course.collectiblePos[0];
@@ -126,6 +126,11 @@ describe('score collectibles', () => {
     const laterEvents = Array.from({ length: 10 }, () => step(st, course, 0)).flat();
     expect(laterEvents.some((event) => event.kind === 'collectible')).toBe(false);
     expect(st.collectibles).toBe(1);
+
+    st.s += L;
+    step(st, course, 0);
+    expect(st.lap).toBe(1);
+    expect(st.collected[1]).toBe(false);
   });
 
   it('includes deterministic collectible points in the evaluated score', () => {
@@ -223,5 +228,38 @@ describe('booth soak (logic only)', () => {
     expect(new Set(d.queue.map((q) => q.id)).size).toBe(d.queue.length);
     expect(d.board.length).toBeLessThanOrEqual(10);
     expect(d.nextId).toBe(5 + 25);
+  });
+});
+
+describe('forgiving steering', () => {
+  /** Full left, full right or nothing, decided on what the road looked like `delay` ticks ago. */
+  const lateKeys = (delay: number) => {
+    const prev = previous(freshSaved());
+    const course = makeCourse(prev.left);
+    const st = initState(course);
+    const wanted: number[] = [];
+    const inputs: number[] = [];
+    for (let t = 0; t < 3600; t++) {
+      wanted.push(pursuit(st, 100, st.picked[0] ? 0 : prev.left[0].lat) / 127);
+      const seen = wanted[Math.max(0, t - delay)];
+      inputs.push(seen > 0.3 ? 127 : seen < -0.3 ? -127 : 0);
+      step(st, course, inputs[t]);
+    }
+    return evaluate(prev, inputs);
+  };
+
+  it('keeps the car moving when nobody steers, but does not hand over the gift', () => {
+    const out = evaluate(previous(freshSaved()), new Array(3600).fill(0));
+    expect(out.progress).toBeGreaterThan(9000);
+    expect(out.chain).toBe(0);
+  });
+
+  it('lets a player with slow reactions reach the first gift and out-score doing nothing', () => {
+    const idle = evaluate(previous(freshSaved()), new Array(3600).fill(0));
+    for (const delay of [12, 21, 36]) {
+      const out = lateKeys(delay);
+      expect(out.pickups).toBeGreaterThan(0);
+      expect(out.score).toBeGreaterThan(idle.score);
+    }
   });
 });
