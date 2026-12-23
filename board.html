@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Ghost Queue — crowd screen</title>
+    <style>
+      :root { --u: min(1vw, 1.7778vh); }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #05070f; color: #e6ecff; font: 500 calc(1.35 * var(--u)) / 1.3 system-ui, sans-serif; }
+      main { width: calc(100 * var(--u)); min-height: calc(56.25 * var(--u)); margin: auto; padding: calc(2.4 * var(--u)) calc(3.4 * var(--u)); display: grid; grid-template-rows: auto auto auto 1fr auto; gap: calc(1.7 * var(--u)); }
+      h1, h2, p, ul, ol { margin: 0; padding: 0; }
+      ul, ol { list-style: none; }
+      header { display: flex; align-items: baseline; gap: calc(1.6 * var(--u)); }
+      h1 { font-size: calc(2.8 * var(--u)); letter-spacing: -0.01em; color: #fff; }
+      header p { color: #aebbe6; }
+      h2 { font-size: calc(1.35 * var(--u)); color: #aebbe6; margin-bottom: calc(0.8 * var(--u)); }
+      #now { display: flex; align-items: center; gap: calc(2 * var(--u)); padding: calc(1.8 * var(--u)) calc(2.2 * var(--u)); border-radius: calc(1.4 * var(--u)); background: #111a33; border: calc(0.2 * var(--u)) solid #33447f; min-height: calc(10.5 * var(--u)); }
+      #now-line { font-size: calc(3 * var(--u)); font-weight: 750; line-height: 1.12; color: #fff; text-wrap: balance; }
+      #now-sub { margin-top: calc(0.5 * var(--u)); color: #cfd9ff; }
+      #now-icon .icon { width: calc(6 * var(--u)); height: calc(6 * var(--u)); }
+      #now.helped { background: #ffd24a; border-color: #fff4bf; animation: pop 0.5s ease-out; }
+      #now.helped #now-line { color: #1a1204; }
+      #now.helped #now-sub { color: #4a3508; }
+      @keyframes pop { 0% { transform: scale(0.97); } 45% { transform: scale(1.02); } 100% { transform: none; } }
+      @media (prefers-reduced-motion: reduce) { #now.helped { animation: none; } }
+      .icon { flex: none; display: grid; place-items: center; width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); border: calc(0.2 * var(--u)) solid; border-radius: 50%; background: #0b1226; }
+      .icon svg { width: 62%; }
+      #chain { display: grid; grid-template-columns: repeat(9, 1fr); gap: calc(0.7 * var(--u)); }
+      #chain li { height: calc(7 * var(--u)); padding: calc(0.7 * var(--u)); border-radius: calc(0.9 * var(--u)); border: calc(0.15 * var(--u)) dashed #33447f; color: #7f8fc4; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+      #chain li.on { background: #ffd24a; border: calc(0.15 * var(--u)) solid #ffd24a; color: #1a1204; }
+      #chain b { font-size: calc(1.7 * var(--u)); }
+      #chain span { font-size: calc(1.15 * var(--u)); font-weight: 650; line-height: 1.1; overflow-wrap: anywhere; }
+      .cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: calc(3.4 * var(--u)); }
+      #gifts li { display: flex; align-items: center; gap: calc(0.9 * var(--u)); padding: calc(0.35 * var(--u)) 0; }
+      #gifts .waiting { color: #ffd24a; }
+      #gifts .missed { color: #8f9dce; }
+      #gifts .missed .icon { opacity: 0.45; }
+      #top li { display: flex; justify-content: space-between; padding: calc(0.62 * var(--u)) 0; border-bottom: 1px solid #1c284f; }
+      #top b { color: #ffd24a; font-variant-numeric: tabular-nums; }
+      footer { color: #7f8fc4; font-size: calc(0.95 * var(--u)); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><h1>Ghost Queue</h1><p>Every player finds a gift from the last one, and leaves one for the next.</p></header>
+      <section id="now" aria-live="polite"><div id="now-icon"></div><div><p id="now-line"></p><p id="now-sub"></p></div></section>
+      <section><h2 id="chain-title"></h2><ol id="chain"></ol></section>
+      <div class="cols">
+        <section><h2>Gifts passed on</h2><ul id="gifts"></ul></section>
+        <section><h2>Top runs on this machine</h2><ol id="top"></ol></section>
+      </div>
+      <footer>Not affiliated with Cloud9, Riot Games, or JetBrains.</footer>
+    </main>
+    <script type="module" src="/src/board.ts"></script>
+  </body>
+</html>

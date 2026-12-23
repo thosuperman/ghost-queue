@@ -8,6 +8,7 @@ import { decodeInputs } from './replay';
 import { pursuit } from './bots';
 import { Outcome, commitRun, defaultGifts, evaluate, frameDelta, freshSaved, isRunIdle, previous } from './session';
 import { DT, Frame, HAZARDS, RUN_TICKS, SimState, hazardPos, initState, makeCourse, simulate, step, Course } from './sim';
+import { publish } from './live';
 import { Saved, browserKV, clear, load, save } from './store';
 import { H, HALF_W, L, W, nearestRoad, roadPos } from './track';
 
@@ -59,7 +60,7 @@ export class Game {
   private outcome: Outcome | null = null;
   private placed: Gift[] = [];
   private pick: { type: GiftType; u: number; lat: number } = { type: 'shield', u: 0.3, lat: 0 };
-  private sentInfo = { next: '', helped: 0 };
+  private sentInfo = { next: '', gift: '', helpedBy: '' };
 
   constructor(private canvas: HTMLCanvasElement) {
     this.nameInput = document.getElementById('display-name') as HTMLInputElement | null;
@@ -120,6 +121,7 @@ export class Game {
   }
   private toTitle(): void {
     this.phase = 'title';
+    publish({ kind: 'idle' });
     this.phaseT = 0;
     this.acc = 0;
     this.banner = null;
@@ -142,6 +144,7 @@ export class Game {
     this.flashPip = -1;
     this.outcome = null;
     this.phase = 'countdown';
+    publish({ kind: 'playing' });
     this.phaseT = 0;
     this.lastBeep = -1;
   }
@@ -193,6 +196,7 @@ export class Game {
     const k = key.toLowerCase();
     unlockAudio();
     if (k === 'm') { toggleMute(); return; }
+    if (k === 'b' && this.phase === 'title' && !repeat) { window.open('./board.html', 'ghostqueue-board'); return; }
     if (k === 'r' && this.phase === 'title' && !repeat && this.keys.has('shift')) { this.resetQueue(); return; }
     if (k === 'r' || k === 'escape') { if (!repeat) this.resetForNextPlayer(); return; }
     const go = k === ' ' || k === 'enter';
@@ -290,17 +294,20 @@ export class Game {
     if (this.phase !== 'result') return;
     const who = callsign(this.data.nextId);
     const left = auto ? defaultGifts(who, this.placed) : this.placed;
+    const helper = this.prev().name;
     const { saved } = commitRun(this.data, this.prev(), this.inputs, left, this.nameInput?.value);
     this.data = saved;
     save(this.kv, this.data);
     this.showNameInput(false);
-    this.sentInfo = { next: callsign(this.data.nextId), helped: 0 };
+    this.sentInfo = { next: callsign(this.data.nextId), gift: GIFT_INFO[left[0].type].label.toLowerCase(), helpedBy: (this.outcome?.pickups ?? 0) > 0 ? helper : '' };
+    publish({ kind: 'idle' });
     this.phase = 'sent';
     this.phaseT = 0;
     this.idleT = 0;
   }
   private finishPlay(): void {
     this.outcome = evaluate(this.prev(), this.inputs);
+    publish({ kind: 'choosing', chain: this.outcome.chain, score: this.outcome.score });
     this.placed = [];
     this.pick = { type: 'shield', u: 0.26, lat: 0 };
     this.noteActivity();
@@ -400,6 +407,7 @@ export class Game {
         title: `${gift.from} left you ${gift.type === 'charge' ? 'a charge pad' : gift.type === 'shortcut' ? 'a skip gate' : gift.type === 'decoy' ? 'a decoy' : 'a shield'}`,
         sub: `${info.effect}${this.st.pickups === 1 ? ' · chain +1' : ''}`, color: info.color, age: 0, ttl: 2.8,
       };
+      publish({ kind: 'helped', from: gift.from, gift: gift.type });
       this.flash = { color: info.color, t: 0.45 };
       if (this.st.pickups === 1) this.flashPip = Math.min(8, this.prev().chain);
       sfx.gift();
@@ -558,7 +566,7 @@ export class Game {
     } else if (this.st.tick < 60 * 6 && !this.banner) {
       txt(g, `Glowing markers = gifts left by ${p.name}`, W / 2, H - 24, 16, '#ffd24a');
     }
-    txt(g, 'Arrows / left stick steer · hold left/right side · R returns to attract', 20, H - 18, 12, '#6f7fb0', 'left');
+    txt(g, 'Hold ← → or a screen side to drift · let go to straighten · R restarts', 20, H - 18, 12, '#6f7fb0', 'left');
   }
 
   private drawTitle(g: Ctx, t: number): void {
@@ -622,10 +630,10 @@ export class Game {
   private drawSent(g: Ctx): void {
     pill(g, W / 2 - 300, 130, 600, 460, '#0b1226f0', '#5a6bb0');
     txt(g, 'SENT!', W / 2, 180, 44, '#7dff7a');
-    txt(g, `${this.sentInfo.next} will find your gift.`, W / 2, 224, 22, '#ffd24a');
+    txt(g, `${this.sentInfo.next} will find your ${this.sentInfo.gift}.`, W / 2, 224, 22, '#ffd24a');
     txt(g, this.outcome?.chain === CHAIN_MAX
       ? 'Chain of Nine complete · the next player starts fresh'
-      : `Chain is at ${previous(this.data).chain} / 9 · pass it on`, W / 2, 254, 15, '#cfd9ff');
+      : this.sentInfo.helpedBy ? `${this.sentInfo.helpedBy} helped you · chain ${previous(this.data).chain} / 9` : 'New chain · the next player can start it with your gift', W / 2, 254, 15, '#cfd9ff');
     txt(g, 'TOP RUNS ON THIS MACHINE', W / 2, 300, 13, '#8fa0d6');
     this.data.board.slice(0, 6).forEach((b, i) => {
       const y = 332 + i * 30;

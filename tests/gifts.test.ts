@@ -4,6 +4,7 @@ import { COLLECTIBLE_POINTS, HAZARDS, initState, makeCourse, step, hazardPos, BO
 import { L, pointAt, roadPos } from '../src/track';
 import { freshSaved, previous, commitRun, evaluate, frameDelta, isRunIdle, normalizeDisplayName } from '../src/session';
 import { autopilot, pursuit } from '../src/bots';
+import { chainView, handoffs } from '../src/board-model';
 import { load, memoryKV, save } from '../src/store';
 
 const g = (type: Gift['type'], u: number, lat = 0): Gift => ({ type, u, lat, from: 'T' });
@@ -261,5 +262,27 @@ describe('forgiving steering', () => {
       expect(out.pickups).toBeGreaterThan(0);
       expect(out.score).toBeGreaterThan(idle.score);
     }
+  });
+});
+
+describe('crowd screen', () => {
+  it('shows who helped whom, newest first, with the last gift still waiting', () => {
+    const d = freshSaved();
+    const prev = previous(d);
+    const { saved } = commitRun(d, prev, autopilot(prev.left, 7), [g('decoy', 0.3)], 'Mina');
+    const rows = handoffs(saved.queue);
+    expect(rows[0]).toStrictEqual({ from: 'Mina', gift: 'decoy', to: null, helped: false });
+    expect(rows[1]).toStrictEqual({ from: prev.name, gift: 'charge', to: 'Mina', helped: true });
+    const missed = commitRun(d, prev, new Array(3600).fill(0), [g('decoy', 0.3)], 'Kai').saved;
+    expect(handoffs(missed.queue)[1]).toMatchObject({ to: 'Kai', helped: false });
+    expect(chainView(missed)).toStrictEqual({ names: [], complete: false });
+  });
+
+  it('lists the chain, and shows all nine names when it completes', () => {
+    let d = freshSaved();
+    for (let i = 0; i < 6; i++) d = commitRun(d, previous(d), autopilot(previous(d).left, 7), [g('charge', 0.16, -30)], `P${i + 1}`).saved;
+    expect(chainView(d).complete).toBe(true);
+    expect(chainView(d).names).toHaveLength(9);
+    expect(chainView(d).names[8]).toBe('P6');
   });
 });
