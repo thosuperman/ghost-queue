@@ -11,6 +11,8 @@
 | Open-source licence | `LICENSE` (MIT) | Done |
 | Run instructions | `README.md` | Done |
 | Text description | `submission/devpost-description.md` | Done; needs the video link |
+| Methodology write-up | `submission/methodology.md` | Done |
+| Bonus workflow story | `submission/ai-workflow-case-study.md` | Done; the link works once the repository is public |
 | Demo video under 3 minutes | `submission/demo-video.mp4` (1:54), captions in `.srt` | File ready; owner uploads to YouTube as Public |
 | Working demo link | https://ghostqueue.hayaix.tech | Done, checked 24 December 2026 |
 | Public repository | Private until submission | Owner |

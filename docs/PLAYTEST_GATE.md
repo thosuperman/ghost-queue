@@ -1,6 +1,6 @@
 # Cold playtest gate — status pending
 
-Do not begin heavy polish or claim the game is submission-ready until five fresh testers have tried the game without instructions. If the measured gate fails, stop and report it; Dry Run remains the priority.
+Do not begin heavy polish or claim the game is submission-ready until five fresh testers have tried the game without instructions. If the measured gate fails, stop and report it.
 
 | Criterion | Required | Status |
 | --- | ---: | --- |
@@ -43,4 +43,4 @@ Use one row per fresh tester, capture only with consent, and record observations
 5. When the "SENT!" screen appears, stay quiet for 15 seconds and see whether they play again on their own.
 6. Then ask: "What was that game about?" Write their words down. It counts only if they mention help from the last player and leaving help for the next one, without a hint.
 
-After the five cold tests, separately run 20 complete offline booth turns and record any stuck state, reset, persistence, or network issue. If any threshold fails, stop and report it; Dry Run continues alone.
+After the five cold tests, separately run 20 complete offline booth turns and record any stuck state, reset, persistence, or network issue. If any threshold fails, stop and report it.

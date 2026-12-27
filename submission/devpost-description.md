@@ -13,7 +13,7 @@ Copy each section into the matching Devpost field.
 - Crowd screen: https://ghostqueue.hayaix.tech/board.html (open it in the same browser as the game)
 - Repository: https://github.com/thosuperman/ghost-queue
 - Video: *(YouTube link after upload)*
-- AI-powered workflow log (bonus): https://github.com/thosuperman/ghost-queue/blob/main/docs/ai-workflow.md
+- AI-powered workflow story (bonus): https://github.com/thosuperman/ghost-queue/blob/main/submission/ai-workflow-case-study.md
 
 ---
 
@@ -69,6 +69,8 @@ It is made for an unattended booth. Walk away mid-run and it returns to the firs
 - More tracks, and an event-wide chain across several machines.
 
 ---
+
+**Methodology write-up:** `submission/methodology.md`
 
 **Testing instructions:** Open the demo and press Space or tap Play. Steer with ← and →, A and D, or by holding a side of the screen. For the crowd screen, press `B` on the first screen, or open `/board.html` in a second window of the same browser. `R` resets, `M` mutes, and `Shift+R` on the first screen clears saved runs.
 

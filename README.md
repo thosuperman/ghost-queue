@@ -1,6 +1,6 @@
 # Ghost Queue
 
-An offline stranger-to-stranger gift relay for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3 (Event Mini Game). This is a separate submission from Dry Run; Dry Run remains the priority and Ghost Queue is cut first if it slips.
+An offline stranger-to-stranger gift relay for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3 (Event Mini Game).
 
 Each visitor sees “The last player left you a gift,” completes a 60-second relay leg with that stranger's ghost replayed beside them, then leaves one gift for the next visitor. The ghost is a deterministic comparison; the differentiator is the visible stranger-to-stranger gift handoff, not “race the ghost.”
 
