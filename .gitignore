@@ -7,4 +7,3 @@ dist/
 # Local leaderboard data from playtests and booth runs
 data/
 *.sqlite
-.idea/

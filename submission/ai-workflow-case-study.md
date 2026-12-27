@@ -12,7 +12,7 @@ The first version had the right loop, but its main idea was easy to miss. **Juni
 | --- | --- |
 | Junie | The gift-first rework: a first screen that names the gift, one gift instead of two, optional names, gamepad support, the Chain of Nine celebration and the idle reset. New tests for gift pickup and saved turns |
 | JetBrains IDE's MCP server | Used by Junie for an editor change, inspections of `src/game.ts`, the build, and tests in the IDE terminal |
-| IntelliJ IDEA 2026.3 inspections | Run from the command line on the first version |
+| IntelliJ IDEA 2026.3 | Command-line inspections of the first version. On 27 December, with the project open: the saved test and build configurations, and inspections of all the source files, run by an AI coding agent through the IDE's MCP server |
 | Second AI coding agent | First version, startup fix, steering change, crowd screen, browser checks and video |
 | Project owner | Chose to build the entry, ran the Junie session, and approved committing and publishing |
 
@@ -22,7 +22,7 @@ The first version had the right loop, but its main idea was easy to miss. **Juni
 
 - **Before:** two gifts per turn. The first screen gave only a count, such as "left you 2 gifts".
 - **After:** the first screen names the gift, such as "left you a charge pad", and you leave exactly one.
-- **Checks at that point:** 24 tests passed, the type check and build passed, and the IDE inspection of `src/game.ts` showed no warnings.
+- **Checks at that point:** 24 tests passed, the type check and build passed, and the IDE inspection of `src/game.ts` showed no warnings. We repeated that inspection on 27 December, for the reason given under "What did not work".
 
 ## What IntelliJ IDEA found
 
@@ -32,6 +32,7 @@ The first version had the right loop, but its main idea was easy to miss. **Juni
 | Two fields in `src/game.ts` that never change | Made read-only |
 | Redundant variable in `src/game.ts` | Inlined |
 | "Two dots" in a comment in `src/bots.ts` | Rejected; it was range notation, not a typing error |
+| Eight "unused" CSS names in `board.html` | Rejected; the code adds them while the page runs |
 
 ## What passing tests did not show
 
@@ -41,12 +42,14 @@ The first version had the right loop, but its main idea was easy to miss. **Juni
 
 ## What did not work
 
-- Running a saved test configuration through the IDE failed with "not found", although the file was in the repository. The tests ran in the IDE terminal instead.
+- Running a saved test configuration through the IDE failed with "not found", although the file was in the repository. The tests ran in the IDE terminal instead. On 27 December the same configuration ran in the IDE and all 29 tests passed.
+- **An empty inspection report meant nothing.** On 27 December the IDE reported no problems at all, even in a file we broke on purpose. The project had no IDE module, so nothing was being inspected. We added one, confirmed that the planted mistakes were reported, and inspected everything again, including Junie's version of `src/game.ts`. Neither version had real warnings.
 - On the first day the IDE's MCP server was not running, so inspections ran from the command line.
 - JetBrains Air was not used.
 
 ## Lessons
 
+- **Test the checker.** A clean report counts only if the tool can also find a planted mistake.
 - **Give the agent one clear outcome.** "Make the gift unmistakable" led to removing a feature, which improved the game more than adding one.
 - **A green test run is not a working game.** The worst bug was visible only in a browser.
 - **Log failures as they happen.** The failed attempts are what make the rest of the log believable.

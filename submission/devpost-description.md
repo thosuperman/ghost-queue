@@ -47,7 +47,8 @@ It is made for an unattended booth. Walk away mid-run and it returns to the firs
 - **Junie** did the main rework on 23 December 2026: it made the gift the headline, cut the choice from two gifts to one, and added names, coins, gamepad support and the idle reset.
 - Junie worked through the **JetBrains IDE's MCP server**: editor changes, code inspections, the build, and tests in the IDE terminal.
 - **IntelliJ IDEA** command-line inspections found an unused function and two fields that should be read-only, which we fixed.
-- Not everything worked, and the log says so: running a saved test configuration through the IDE failed, so the tests ran in the terminal. See `docs/ai-workflow.md` and `docs/WORKFLOW_LOG.md`.
+- With the project open in **IntelliJ IDEA 2026.3**, the saved test and build configurations pass, and inspections show no warnings in the TypeScript code.
+- Not everything worked, and the log says so: IDEA's first inspection report was empty because the project was not set up as a module. A file broken on purpose exposed that, and we fixed the setup and inspected again. See `docs/ai-workflow.md` and `docs/WORKFLOW_LOG.md`.
 - Another AI coding agent, working under review, built the first version, the crowd screen and the browser checks.
 
 ## Challenges
