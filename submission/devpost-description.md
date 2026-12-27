@@ -12,7 +12,7 @@ Copy each section into the matching Devpost field.
 - Live demo: https://ghostqueue.hayaix.tech (no sign-in; works on desktop, and on a phone held sideways)
 - Crowd screen: https://ghostqueue.hayaix.tech/board.html (open it in the same browser as the game)
 - Repository: https://github.com/thosuperman/ghost-queue
-- Video: *(YouTube link after upload)*
+- Video: https://youtu.be/7EulMzQAPeg
 - AI-powered workflow story (bonus): https://github.com/thosuperman/ghost-queue/blob/main/submission/ai-workflow-case-study.md
 
 ---

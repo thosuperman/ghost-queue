@@ -8,7 +8,7 @@ Original names, art and assets only. No Riot Games or Cloud9 IP, logos or likene
 
 Each gift uses an icon and text label as well as a distinct color, so identifying help does not depend on color alone.
 
-**Play it:** https://ghostqueue.hayaix.tech
+**Play it:** https://ghostqueue.hayaix.tech · **Watch the video (1:54):** https://youtu.be/7EulMzQAPeg
 
 ## Play
 
